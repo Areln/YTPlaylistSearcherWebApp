@@ -1,23 +1,50 @@
-/* You can add global styles to this file, and also import other style files */
-
-/* Provide sufficient contrast against white background */
-/*body{
-    background-color: #696969
-}*/
-
-a {
-  color: #0366d6;
+:root {
+  color-scheme: light;
+  --canvas: #f6f5fa;
+  --surface: #fff;
+  --ink: #211b34;
+  --muted: #615b72;
+  --line: #e4e0ed;
+  --accent: #6441ca;
+  --accent-hover: #5130ae;
+  --tint: #f0eaff;
+  --danger: #a12633;
+  --shadow: 0 12px 32px rgb(38 22 76 / 6%);
+  --gutter: clamp(14px, 3vw, 32px);
+  --ui-font: "DM Sans", "Segoe UI", sans-serif;
+  --mat-sys-primary: var(--accent);
+  --mat-sys-on-primary: #fff;
+  --mat-sys-surface: var(--surface);
+  --mat-sys-on-surface: var(--ink);
+  --mat-sys-body-large-font: var(--ui-font);
+  --mat-sys-body-medium-font: var(--ui-font);
+  --mat-sys-body-small-font: var(--ui-font);
+  --mat-sys-label-large-font: var(--ui-font);
+  --mat-sys-label-medium-font: var(--ui-font);
+  --mat-sys-title-large-font: var(--ui-font);
+  --mat-sys-title-medium-font: var(--ui-font);
 }
 
-code {
-  color: #e01a76;
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { min-height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--ui-font);
 }
 
-.btn-primary {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
-}
+button, input { font: inherit; }
+button:not(:disabled) { cursor: pointer; }
 
-html, body { height: 100%; }
-body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
+[data-layout="row"] { display: flex; gap: 8px; }
+
+main > app-shared-posts-feed { padding: var(--gutter); }
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

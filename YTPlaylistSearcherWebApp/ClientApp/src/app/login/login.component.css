@@ -1,0 +1,36 @@
+.account {
+  max-width: 560px;
+  margin: auto;
+  padding: clamp(28px, 7vw, 80px) var(--gutter);
+}
+
+h1 {
+  font-size: clamp(2.25rem, 6vw, 3.5rem);
+  font-weight: 800;
+  letter-spacing: -.055em;
+  line-height: 1;
+  margin: 0 0 14px;
+}
+
+p { color: var(--muted); margin: 0 0 24px; }
+
+mat-expansion-panel {
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+mat-panel-title { font-weight: 700; }
+
+form {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+form button { min-height: 48px; justify-self: start; }
+mat-progress-bar { margin-bottom: 14px; }
+.error { color: var(--danger); }
+
+@media (max-width: 540px) {
+  form button { justify-self: stretch; }
+}

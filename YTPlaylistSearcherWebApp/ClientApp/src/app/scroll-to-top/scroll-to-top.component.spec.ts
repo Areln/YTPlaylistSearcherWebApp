@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AppModule } from '../app.module';
 
 import { ScrollToTopComponent } from './scroll-to-top.component';
 
@@ -8,7 +9,7 @@ describe('ScrollToTopComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ ScrollToTopComponent ]
+      imports: [AppModule]
     })
     .compileComponents();
 

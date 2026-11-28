@@ -1,11 +1,10 @@
-﻿using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json;
 using System.Runtime.Versioning;
 using YTPlaylistSearcherWebApp.Data;
-using YTPlaylistSearcherWebApp.Data.CS;
 using YTPlaylistSearcherWebApp.DTOs;
 using YTPlaylistSearcherWebApp.Models;
 
@@ -136,9 +135,27 @@ namespace YTPlaylistSearcherWebApp.Repositories
             context.Videos.RemoveRange(video);
         }
 
-        public async Task<IEnumerable<Playlist>> GetPlaylists(YTPSContext context)
+        public async Task<IEnumerable<PlaylistDTO>> GetPlaylists(YTPSContext context)
         {
-            return context.Playlists.AsEnumerable();
+            return await context.Playlists
+                .OrderByDescending(playlist => playlist.UpdatedDate)
+                .ThenBy(playlist => playlist.Id)
+                .Select(playlist => new PlaylistDTO
+                {
+                    ID = playlist.Id,
+                    PlaylistID = playlist.PlaylistId,
+                    PlaylistTitle = playlist.PlaylistTitle,
+                    ChannelOwner = playlist.ChannelTitle,
+                    Videos = Array.Empty<VideoDTO>(),
+                    PreviewThumbnails = playlist.Playlistvideos
+                        .Where(entry => entry.Video.Thumbnail != null && entry.Video.Thumbnail.Trim() != "")
+                        .OrderBy(entry => entry.AddedDate)
+                        .ThenBy(entry => entry.VideoId)
+                        .Select(entry => entry.Video.Thumbnail)
+                        .Take(4)
+                        .ToList()
+                })
+                .ToListAsync();
         }
 
         public async Task<IEnumerable<Sharedpost>> GetSharedPosts(YTPSContext context)
@@ -160,20 +177,24 @@ namespace YTPlaylistSearcherWebApp.Repositories
         {
             if (string.IsNullOrWhiteSpace(searchRequest.SearchPhrase))
             {
-                // make a query that start at a random index and grab 25 videos, run it 4 times then generate guid and sort the 100 videos
-                var totalVideos = new List<Video>();
+                const int sampleSize = 25;
+                int totalRecords = await context.Videos.CountAsync();
+                if (totalRecords <= sampleSize)
+                {
+                    return await context.Videos.ToListAsync();
+                }
 
-                // chop the max result size up
+                var totalVideos = new List<Video>();
                 for (int i = 0; i < 4; i++)
                 {
-                    int totalRecords = context.Videos.Count();
-                    int skip = new Random().Next(0, totalRecords - 25);
-                    totalVideos.AddRange(await context.Videos.Skip(skip)
-                        .Take(25)
+                    int skip = Random.Shared.Next(totalRecords - sampleSize + 1);
+                    totalVideos.AddRange(await context.Videos.OrderBy(video => video.Id)
+                        .Skip(skip)
+                        .Take(sampleSize)
                         .ToListAsync());
                 }
 
-                return totalVideos.OrderBy(x => Guid.NewGuid());
+                return totalVideos.DistinctBy(video => video.Id).OrderBy(x => Guid.NewGuid());
             }
 
             // This query searches the videos table where the title of the video or the channel title who uploaded the video
@@ -208,7 +229,7 @@ namespace YTPlaylistSearcherWebApp.Repositories
         Task<Playlist> GetPlaylist(YTPSContext context, string playlistID, IQueryable<Playlist>? playlistQuery = null, IQueryable<Video>? videoQuery = null);
         Task<YTPlaylist> GetPlaylistFromYT(string playlistID);
         Task UpdatePlaylist(YTPSContext context, Playlist dbPlaylist);
-        Task<IEnumerable<Playlist>> GetPlaylists(YTPSContext _context);
+        Task<IEnumerable<PlaylistDTO>> GetPlaylists(YTPSContext context);
         Task<IEnumerable<Sharedpost>> GetSharedPosts(YTPSContext context);
         Task AddSharedPost(YTPSContext context, Sharedpost newPost);
         Task<Sharedpost> GetPost(YTPSContext context, int id);

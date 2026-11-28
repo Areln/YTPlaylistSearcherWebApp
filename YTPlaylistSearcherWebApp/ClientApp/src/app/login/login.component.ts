@@ -1,21 +1,20 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, ValidatorFn } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { PlaylistService } from '../services/PlaylistService';
 import { AuthGuard } from '../AuthGuard';
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-login',
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.css']
 })
 export class LoginComponent {
 
-  invalidLogin: boolean = true;
-  panelOpenState = true;
-  isLoading: boolean = false;
-  errorMessage: string | null | undefined;
+  isLoading = false;
+  errorMessage: string | null = null;
   loginForm!: FormGroup;
   registerForm!: FormGroup;
 
@@ -42,44 +41,46 @@ export class LoginComponent {
   }
 
   public submitLogin() {
-    this.isLoading = true;
-    if (this.loginForm.valid) {
-      this._playlistService.SubmitLogin({ UserName: this.loginForm.controls.email.value, Password: this.loginForm.controls.password.value })
-        .subscribe({
-          next: (response: AuthenticatedResponse) => {
-            this.authguard.onLogin(response);
-            this.router.navigate(["/search"]);
-          },
-          error: (err: HttpErrorResponse) => {
-            this.invalidLogin = true
-            this.isLoading = false;
-            console.log(err);
-          }
-        })
+    if (this.loginForm.invalid || this.isLoading) {
+      return;
     }
+    this.errorMessage = null;
+    this.isLoading = true;
+    this._playlistService.SubmitLogin({
+      UserName: this.loginForm.controls.email.value,
+      Password: this.loginForm.controls.password.value
+    }).subscribe({
+      next: response => this.onAuthenticated(response),
+      error: () => {
+        this.isLoading = false;
+        this.errorMessage = 'Could not sign in. Check your email and password and try again.';
+      }
+    });
   }
+
   public submitRegister() {
-    console.log(this.loginForm);
-    this.isLoading = true;
-    if (this.registerForm.valid) {
-      this._playlistService.SubmitRegistration({
-        UserName: this.registerForm.controls.username.value,
-        Email: this.registerForm.controls.email.value,
-        Password: this.registerForm.controls.password.value
-      })
-        .subscribe({
-          next: (response: AuthenticatedResponse) => {
-            this.authguard.onLogin(response);
-            this.router.navigate(["/search"]);
-            this.invalidLogin = false;
-          },
-          error: (err: HttpErrorResponse) => {
-            this.invalidLogin = true
-            this.isLoading = false;
-            console.log(err);
-          }
-        })
+    if (this.registerForm.invalid || this.isLoading) {
+      return;
     }
+    this.errorMessage = null;
+    this.isLoading = true;
+    this._playlistService.SubmitRegistration({
+      UserName: this.registerForm.controls.username.value,
+      Email: this.registerForm.controls.email.value,
+      Password: this.registerForm.controls.password.value
+    }).subscribe({
+      next: response => this.onAuthenticated(response),
+      error: () => {
+        this.isLoading = false;
+        this.errorMessage = 'Could not create the account. Check your details and try again.';
+      }
+    });
+  }
+
+  private onAuthenticated(response: AuthenticatedResponse) {
+    this.isLoading = false;
+    this.authguard.onLogin(response);
+    this.router.navigate(['/search']);
   }
 }
 

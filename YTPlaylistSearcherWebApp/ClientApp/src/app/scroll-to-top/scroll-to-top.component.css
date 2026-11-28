@@ -1,12 +1,8 @@
 .scroll-to-top {
   position: fixed;
-  float: right;
   right: 14px;
   bottom: 14px;
   z-index: 100;
 }
 
-.home-button {
-  color: white;
-  background-color: #6f42c1;
-}
+button span { font-size: 1.4rem; }

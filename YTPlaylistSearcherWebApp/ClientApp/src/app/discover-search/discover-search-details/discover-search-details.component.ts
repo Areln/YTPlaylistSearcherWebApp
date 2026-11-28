@@ -4,6 +4,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { VideoDTO } from '../../DTOs/PlaylistDTO';
 
 @Component({
+  standalone: false,
   selector: 'app-discover-search-details',
   templateUrl: './discover-search-details.component.html',
   styleUrls: ['./discover-search-details.component.css']

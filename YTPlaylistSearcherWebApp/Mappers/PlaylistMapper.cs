@@ -1,4 +1,4 @@
-﻿using YTPlaylistSearcherWebApp.DTOs;
+using YTPlaylistSearcherWebApp.DTOs;
 using YTPlaylistSearcherWebApp.Models;
 
 namespace YTPlaylistSearcherWebApp.Mappers
@@ -43,27 +43,6 @@ namespace YTPlaylistSearcherWebApp.Mappers
                 Thumbnail = video.Thumbnail,
                 Playlists = new List<PlaylistDTO>()
             };
-        }
-
-        public static IEnumerable<PlaylistDTO> MapToDTO(IEnumerable<Playlist> list)
-        {
-            return list.Select(x => new PlaylistDTO
-            {
-                ID = x.Id,
-                PlaylistID = x.PlaylistId,
-                PlaylistTitle = x.PlaylistTitle,
-                ChannelOwner = x.ChannelTitle,
-                Videos = x.Playlistvideos.Select(y => new VideoDTO
-                {
-                    ID = y.Video.Id,
-                    VideoID = y.Video.VideoId,
-                    Title = y.Video.Title,
-                    Description = y.Video.Description,
-                    ChannelTitle = y.Video.ChannelTitle,
-                    AddedToPlaylistDate = y.Video.PublishedDate,
-                    Thumbnail = y.Video.Thumbnail
-                })
-            });
         }
 
         public static IEnumerable<SharedPostDTO> MapToDTO(IEnumerable<Sharedpost> list)

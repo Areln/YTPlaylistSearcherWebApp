@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using YTPlaylistSearcherWebApp.Data;
-using YTPlaylistSearcherWebApp.Data.CS;
 using YTPlaylistSearcherWebApp.Repositories;
 using YTPlaylistSearcherWebApp.Services;
 
@@ -45,14 +43,11 @@ builder.Services.AddControllers();
 builder.Services.AddHttpClient();
 builder.Services.AddTransient<IPlaylistService, PlaylistService>();
 builder.Services.AddTransient<IPlaylistRepository, PlaylistRepository>();
-builder.Services.AddTransient<ILineUpsService, LineUpsService>();
-builder.Services.AddTransient<ILineUpsRepository, LineUpsRepository>();
 builder.Services.AddTransient<ILoginService, LoginService>();
 builder.Services.AddTransient<ILoginRepository, LoginRepository>();
 builder.Services.AddTransient<ITokenService, TokenService>();
 
-builder.Services.AddDbContext<YTPSContext>(options => options.UseMySql(builder.Configuration.GetValue<string>("ConnectionStringYTPS"), ServerVersion.Create(1, 0, 0, Pomelo.EntityFrameworkCore.MySql.Infrastructure.ServerType.MySql)));
-builder.Services.AddDbContext<CSContext>(options => options.UseMySql(builder.Configuration.GetValue<string>("ConnectionStringCS"), ServerVersion.Create(1, 0, 0, Pomelo.EntityFrameworkCore.MySql.Infrastructure.ServerType.MySql)));
+builder.Services.AddDbContext<YTPSContext>(options => options.UseMySQL(builder.Configuration.GetValue<string>("ConnectionStringYTPS")));
 
 var app = builder.Build();
 
@@ -66,9 +61,9 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
+app.UseCors("CorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseCors("CorsPolicy");
 
 app.MapHub<ShareFeedHub>("/posts");
 
@@ -82,6 +77,9 @@ if (app.Environment.IsDevelopment())
         string.Join("\n", endpointSources.SelectMany(source => source.Endpoints)));
 }
 
-app.MapFallbackToFile("index.html"); ;
+foreach (var route in new[] { "/", "/search/{id?}", "/discover", "/shared", "/profile/{username}", "/loggedout" })
+{
+    app.MapFallbackToFile(route, "index.html");
+}
 
 app.Run();

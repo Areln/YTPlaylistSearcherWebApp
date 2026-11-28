@@ -10,7 +10,8 @@
 
   <form [formGroup]="commentForm" (ngSubmit)="createComment()">
     <mat-form-field>
-      <input matInput  mat-raised-button formControlName="commentInput" placeholder="Leave a comment...">
+      <mat-label>Leave a comment</mat-label>
+      <input matInput formControlName="commentInput">
     </mat-form-field>
 
     <button mat-button type="submit">Submit</button>
@@ -27,4 +28,3 @@
   </div>
 
 </mat-expansion-panel>
-<mat-expansion-panel>

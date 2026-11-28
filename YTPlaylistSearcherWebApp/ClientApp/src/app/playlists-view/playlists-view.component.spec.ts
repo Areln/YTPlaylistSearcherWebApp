@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AppModule } from '../app.module';
+import { PlaylistService } from '../services/PlaylistService';
+import { of } from 'rxjs';
 
 import { PlaylistsViewComponent } from './playlists-view.component';
 
@@ -8,7 +11,11 @@ describe('PlaylistsViewComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ PlaylistsViewComponent ]
+      imports: [AppModule],
+      providers: [
+        { provide: PlaylistService, useValue: { GetPlaylists: () => of([]) } },
+        { provide: 'BASE_URL', useValue: '/' }
+      ]
     })
     .compileComponents();
 

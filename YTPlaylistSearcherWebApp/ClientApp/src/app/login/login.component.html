@@ -1,86 +1,56 @@
+<section class="account">
+  <h1>Search a YouTube playlist</h1>
+  <p>Sign in to find and share videos from playlists.</p>
 
-<div fxLayout="row" fxLayoutAlign="center center">
+  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Submitting account form"></mat-progress-bar>
+  <p *ngIf="errorMessage" role="alert" class="error">{{ errorMessage }}</p>
 
-  <mat-accordion fxFlex="50">
-    <!-- Login form and expansion panel -->
-    <form [formGroup]="loginForm" (ngSubmit)="submitLogin()">
-      <mat-expansion-panel [expanded]="true">
-        <mat-expansion-panel-header>
-          <mat-panel-title>
-            <mat-card-title>Login</mat-card-title>
-          </mat-panel-title>
-          <mat-panel-description>
+  <mat-accordion>
+    <mat-expansion-panel [expanded]="true">
+      <mat-expansion-panel-header>
+        <mat-panel-title>Sign in</mat-panel-title>
+      </mat-expansion-panel-header>
 
-          </mat-panel-description>
-        </mat-expansion-panel-header>
-        <div>
-          <mat-form-field>
-            <mat-label>Enter your email</mat-label>
-            <input matInput placeholder="pat@example.com" formControlName="email" required>
-          </mat-form-field>
-        </div>
-        <div>
-          <mat-form-field>
-            <mat-label>Password</mat-label>
-            <input matInput type="password" formControlName="password" required>
-          </mat-form-field>
-        </div>
-        <div>
-          <button mat-raised-button color="primary" [disabled]="loginForm.status == 'INVALID'">Submit</button>
-        </div>
-        <div *ngIf="isLoading == true">
-          <mat-progress-bar mode="indeterminate"></mat-progress-bar>
-        </div>
-      </mat-expansion-panel>
-    </form>
+      <form [formGroup]="loginForm" (ngSubmit)="submitLogin()">
+        <mat-form-field appearance="outline">
+          <mat-label>Email</mat-label>
+          <input matInput type="email" autocomplete="username" formControlName="email" required>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Password</mat-label>
+          <input matInput type="password" autocomplete="current-password" formControlName="password" required>
+        </mat-form-field>
+        <button mat-flat-button type="submit" [disabled]="loginForm.invalid || isLoading">Sign in</button>
+      </form>
+    </mat-expansion-panel>
 
-    <!-- Register form and expansion panel -->
-    <form [formGroup]="registerForm" (ngSubmit)="submitRegister()">
-      <mat-expansion-panel>
-        <mat-expansion-panel-header>
-          <mat-panel-title>
-            <mat-card-title>Register</mat-card-title>
-          </mat-panel-title>
-          <mat-panel-description>
+    <mat-expansion-panel>
+      <mat-expansion-panel-header>
+        <mat-panel-title>Create an account</mat-panel-title>
+      </mat-expansion-panel-header>
 
-          </mat-panel-description>
-        </mat-expansion-panel-header>
-        <div>
-          <mat-form-field>
-            <mat-label>User Name</mat-label>
-            <input matInput formControlName="username" required>
-          </mat-form-field>
-        </div>
-        <div>
-          <mat-form-field>
-            <mat-label>Enter your email</mat-label>
-            <input matInput placeholder="pat@example.com" formControlName="email" required>
-          </mat-form-field>
-        </div>
-        <div>
-          <mat-form-field>
-            <mat-label>Password</mat-label>
-            <input matInput type="password" formControlName="password" required>
-          </mat-form-field>
-        </div>
-        <div>
-          <mat-form-field>
-            <mat-label>Confirm Password</mat-label>
-            <input matInput type="password" formControlName="confirmPassword" required>
-          </mat-form-field>
-        </div>
-        <div *ngIf="registerForm.errors?.['passwordMismatch'] && (registerForm.touched || registerForm.dirty)" class="cross-validation-error-message alert alert-danger">
-          Password fields must match.
-        </div>
-        <div>
-          <button mat-raised-button color="primary" [disabled]="registerForm.status == 'INVALID'">Submit</button>
-        </div>
-        <div *ngIf="isLoading == true">
-          <mat-progress-bar mode="indeterminate"></mat-progress-bar>
-        </div>
-      </mat-expansion-panel>
-    </form>
+      <form [formGroup]="registerForm" (ngSubmit)="submitRegister()">
+        <mat-form-field appearance="outline">
+          <mat-label>Username</mat-label>
+          <input matInput autocomplete="username" formControlName="username" required>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Email</mat-label>
+          <input matInput type="email" autocomplete="email" formControlName="email" required>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Password</mat-label>
+          <input matInput type="password" autocomplete="new-password" formControlName="password" required>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Confirm password</mat-label>
+          <input matInput type="password" autocomplete="new-password" formControlName="confirmPassword" required>
+        </mat-form-field>
+        <p *ngIf="registerForm.hasError('passwordMismatch') && registerForm.controls.confirmPassword.touched" class="error" role="alert">
+          Passwords must match.
+        </p>
+        <button mat-flat-button type="submit" [disabled]="registerForm.invalid || isLoading">Create account</button>
+      </form>
+    </mat-expansion-panel>
   </mat-accordion>
-
-
-</div>
+</section>

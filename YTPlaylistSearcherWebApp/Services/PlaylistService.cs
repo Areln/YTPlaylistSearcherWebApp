@@ -1,9 +1,8 @@
-﻿using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json;
 using System.Linq;
 using YTPlaylistSearcherWebApp.Data;
-using YTPlaylistSearcherWebApp.Data.CS;
 using YTPlaylistSearcherWebApp.DTOs;
 using YTPlaylistSearcherWebApp.Mappers;
 using YTPlaylistSearcherWebApp.Models;
@@ -171,10 +170,9 @@ namespace YTPlaylistSearcherWebApp.Services
             return freshDto;
         }
 
-        public async Task<IEnumerable<PlaylistDTO>> GetPlaylists(YTPSContext _context)
+        public Task<IEnumerable<PlaylistDTO>> GetPlaylists(YTPSContext _context)
         {
-            var result = await _playlistRepository.GetPlaylists(_context);
-            return PlaylistMapper.MapToDTO(result);
+            return _playlistRepository.GetPlaylists(_context);
         }
 
         public async Task<IEnumerable<SharedPostDTO>> GetSharedPosts(YTPSContext _context, string username)

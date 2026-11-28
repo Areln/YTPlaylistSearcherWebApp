@@ -1,9 +1,10 @@
-import { Component, EventEmitter, Inject, Output } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angular/core';
 import { PlaylistDTO } from '../DTOs/PlaylistDTO';
 import { PlaylistService } from '../services/PlaylistService';
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-playlists-view',
   templateUrl: './playlists-view.component.html',
   styleUrls: ['./playlists-view.component.css']
@@ -12,19 +13,19 @@ export class PlaylistsViewComponent {
 
   isLoading: boolean = false;
   errorMessage: string | null | undefined;
-  playlists!: PlaylistDTO[];
+  playlists: PlaylistDTO[] = [];
   @Output() selectedPlaylist = new EventEmitter<string>();
   @Output() sharedPlaylists = new EventEmitter<PlaylistDTO>();
 
-  constructor(private _playlistService: PlaylistService, private router: Router, @Inject('BASE_URL') private baseUrl: string) {
+  constructor(playlistService: PlaylistService) {
     this.isLoading = true;
 
-    _playlistService.GetPlaylists().subscribe(result => {
+    playlistService.GetPlaylists().subscribe(result => {
       this.isLoading = false;
       this.playlists = result;
-    }, error => {
+    }, () => {
       this.isLoading = false;
-      this.errorMessage = error;
+      this.errorMessage = 'Could not load previously searched playlists.';
     });
   }
 

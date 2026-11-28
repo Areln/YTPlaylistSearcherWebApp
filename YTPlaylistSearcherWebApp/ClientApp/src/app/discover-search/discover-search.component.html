@@ -1,28 +1,23 @@
-
-<form [formGroup]="searchForm" (ngSubmit)="GetResults()">
-  <div fxLayout="row">
-    <div fxFlex="30"></div>
-    <mat-form-field class="long-input" fxFlex="20">
-      <mat-label>Search</mat-label>
-      <input formControlName="searchInput" matInput placeholder="Video Title or Channel Name">
+<section class="discover">
+  <h1>Discover videos</h1>
+  <form [formGroup]="searchForm" (ngSubmit)="GetResults()">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Video title or channel</mat-label>
+      <input formControlName="searchInput" matInput>
     </mat-form-field>
-    <div fxFlex="1"></div>
-    <button mat-raised-button type="submit" color="primary" style="align-self:center;">Submit</button>
-    <div fxFlex="1"></div>
-    <button mat-raised-button type="button" color="primary" style="align-self: center;">Clear</button>
+    <button mat-flat-button type="submit" [disabled]="isLoading">Search</button>
+    <button mat-button type="button" (click)="ClearSearch()" [disabled]="isLoading">Clear</button>
+  </form>
+
+  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Searching videos"></mat-progress-bar>
+  <p *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
+  <p *ngIf="!isLoading && results?.length === 0">No videos found.</p>
+
+  <div class="videos">
+    <button *ngFor="let video of results" type="button" class="video" (click)="SelectVideo(video)">
+      <img *ngIf="video.thumbnail" [src]="video.thumbnail" loading="lazy" alt="">
+      <span>{{ video.title }}</span>
+      <small>{{ video.channelTitle }}</small>
+    </button>
   </div>
-</form>
-
-
-
-
-<mat-grid-list cols="5" rowHeight="2:1">
-  <mat-grid-tile *ngFor="let video of results; index as i" (click)="SelectVideo(video)">
-    <!--<mat-grid-tile-header>{{video.title}}</mat-grid-tile-header>-->
-    <img mat-card-image src="{{video.thumbnail}}" style="width:100%;" alt="">
-    <mat-grid-tile-footer>
-      {{video.channelTitle}} - {{video.title}}
-    </mat-grid-tile-footer>
-
-  </mat-grid-tile>
-</mat-grid-list>
+</section>

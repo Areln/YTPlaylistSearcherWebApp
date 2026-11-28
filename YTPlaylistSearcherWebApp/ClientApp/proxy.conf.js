@@ -1,18 +1,15 @@
 const { env } = require('process');
 
 const target = env.ASPNETCORE_HTTPS_PORT ? `https://localhost:${env.ASPNETCORE_HTTPS_PORT}` :
-  env.ASPNETCORE_URLS ? env.ASPNETCORE_URLS.split(';')[0] : 'http://localhost:46722';
+  env.ASPNETCORE_URLS ? env.ASPNETCORE_URLS.split(';')[0] : 'https://localhost:7298';
 
 const PROXY_CONFIG = [
   {
     context: [
-      "/weatherforecast",
-      "/playlist",
-      "/lineups",
-      "/environment",
-      "/login",
-      "/debug",
-      "/token"
+      "/playlist/**",
+      "/login/**",
+      "/debug/**",
+      "/token/**"
    ],
     target: target,
     secure: false,
@@ -22,7 +19,8 @@ const PROXY_CONFIG = [
   },
   {
     context: [
-      "/posts"
+      "/posts",
+      "/posts/**"
     ],
     target: target,
     secure: false,

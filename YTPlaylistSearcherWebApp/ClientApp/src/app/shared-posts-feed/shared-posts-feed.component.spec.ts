@@ -1,4 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AppModule } from '../app.module';
+import { PlaylistService } from '../services/PlaylistService';
+import { of, Subject } from 'rxjs';
+import { SignalrService } from '../services/signalr.service';
 
 import { SharedPostsFeedComponent } from './shared-posts-feed.component';
 
@@ -8,7 +12,11 @@ describe('SharedPostsFeedComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ SharedPostsFeedComponent ]
+      imports: [AppModule],
+      providers: [
+        { provide: PlaylistService, useValue: { GetSharedPosts: () => of([]) } },
+        { provide: SignalrService, useValue: { newPost: new Subject(), deletePost: new Subject() } }
+      ]
     })
     .compileComponents();
 

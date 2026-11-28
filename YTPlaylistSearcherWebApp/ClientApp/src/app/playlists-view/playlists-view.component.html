@@ -1,38 +1,18 @@
-<div>
+<section aria-labelledby="recent-playlists-heading">
+  <h2 id="recent-playlists-heading">Previously searched playlists</h2>
+  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Loading previously searched playlists"></mat-progress-bar>
+  <p *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
+  <p *ngIf="!isLoading && !errorMessage && !playlists.length">No playlists have been searched yet.</p>
 
-  <div>
-    <p>
-      Below is a collection of playlists that have been searched using this tool. Click one to view it.
-    </p>
-  </div>
-
-  <!--foreach playlist in list-->
-  <div>
-    <div *ngIf="isLoading == true">
-      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
-    </div>
-
-    <div *ngIf="playlists">
-      <div *ngFor="let playlist of playlists; index as i">
-        <a class="nav-link text-dark" (click)="playlistClick(playlist.playlistID)">
-
-          <mat-card class="listitemvideo">
-            <div fxLayout="row">
-              <div>
-                <div>
-                  {{playlist.playlistTitle}}
-                </div>
-                <div>
-                  Playlist Owner: {{playlist.channelOwner}}
-                </div>
-              </div>
-
-            </div>
-          </mat-card>
-
-        </a>
-      </div>
-    </div>
-  </div>
-
-</div>
+  <ul>
+    <li *ngFor="let playlist of playlists">
+      <button type="button" (click)="playlistClick(playlist.playlistID)">
+        <app-thumbnail-preview [urls]="playlist.previewThumbnails ?? []"></app-thumbnail-preview>
+        <span class="description">
+          <strong>{{ playlist.playlistTitle }}</strong>
+          <small>{{ playlist.channelOwner }}</small>
+        </span>
+      </button>
+    </li>
+  </ul>
+</section>

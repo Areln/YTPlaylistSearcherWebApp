@@ -20,6 +20,7 @@ const certFilePath = path.join(baseFolder, `${certificateName}.pem`);
 const keyFilePath = path.join(baseFolder, `${certificateName}.key`);
 
 if (!fs.existsSync(certFilePath) || !fs.existsSync(keyFilePath)) {
+  fs.mkdirSync(baseFolder, { recursive: true });
   spawn('dotnet', [
     'dev-certs',
     'https',
@@ -29,5 +30,9 @@ if (!fs.existsSync(certFilePath) || !fs.existsSync(keyFilePath)) {
     'Pem',
     '--no-password',
   ], { stdio: 'inherit', })
-  .on('exit', (code) => process.exit(code));
+  .on('error', (error) => {
+    console.error('Could not export the ASP.NET Core development certificate:', error.message);
+    process.exitCode = 1;
+  })
+  .on('exit', (code) => process.exit(code ?? 1));
 }

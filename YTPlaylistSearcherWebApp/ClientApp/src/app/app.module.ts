@@ -1,19 +1,15 @@
 import { BrowserModule } from '@angular/platform-browser';
 import { NgModule } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { HTTP_INTERCEPTORS, HttpClientModule } from '@angular/common/http';
 import { RouterModule } from '@angular/router';
 
 import { AppComponent } from './app.component';
 import { NavMenuComponent } from './nav-menu/nav-menu.component';
-import { CounterComponent } from './counter/counter.component';
-import { FetchDataComponent } from './fetch-data/fetch-data.component';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { SharedModule } from './shared/shared.module';
 import { ScrollToTopComponent } from './scroll-to-top/scroll-to-top.component';
 import { PlaylistSearchComponent } from './playlist-search/playlist-search.component';
 import { PlaylistsViewComponent } from './playlists-view/playlists-view.component';
-import { CounterStrikeLineUpsSearchComponent } from './counter-strike-line-ups-search/counter-strike-line-ups-search.component';
 import { LoginComponent } from './login/login.component';
 import { JwtModule } from "@auth0/angular-jwt";
 import { HomeComponent } from './home/home.component';
@@ -21,7 +17,6 @@ import { AuthGuard } from './AuthGuard';
 import { SharedPostsFeedComponent } from './shared-posts-feed/shared-posts-feed.component';
 import { MyProfileComponent } from './my-profile/my-profile.component';
 import { MyPostsComponent } from './my-profile/my-posts/my-posts.component';
-//import { SuikaCloneComponent } from './suika-clone/suika-clone.component';
 import { DiscoverSearchComponent } from './discover-search/discover-search.component';
 import { DiscoverSearchDetailsComponent } from './discover-search/discover-search-details/discover-search-details.component';
 import { SafePipe } from './safe.pipe';
@@ -38,17 +33,13 @@ export function tokenGetter() {
     AppComponent,
     NavMenuComponent,
     HomeComponent,
-    CounterComponent,
-    FetchDataComponent,
     PlaylistSearchComponent,
     ScrollToTopComponent,
     PlaylistsViewComponent,
-    CounterStrikeLineUpsSearchComponent,
     LoginComponent,
     SharedPostsFeedComponent,
     MyProfileComponent,
     MyPostsComponent,
-    //SuikaCloneComponent,
     DiscoverSearchComponent,
     DiscoverSearchDetailsComponent,
     SafePipe,
@@ -56,7 +47,7 @@ export function tokenGetter() {
     ProfileComponent
   ],
   imports: [
-    BrowserModule.withServerTransition({ appId: 'ng-cli-universal' }),
+    BrowserModule,
     HttpClientModule,
     JwtModule.forRoot({
       config: {
@@ -71,11 +62,8 @@ export function tokenGetter() {
       { path: 'profile/:username', component: ProfileComponent, pathMatch: 'full', canActivate: [AuthGuard] },
       { path: 'search', component: PlaylistSearchComponent, pathMatch: 'full', canActivate: [AuthGuard] },
       { path: '', component: PlaylistSearchComponent, pathMatch: 'full', canActivate: [AuthGuard] },
-      { path: 'cs/lineups', component: CounterStrikeLineUpsSearchComponent, canActivate: [AuthGuard] },
       { path: 'shared', component: SharedPostsFeedComponent, canActivate: [AuthGuard] },
       { path: 'discover', component: DiscoverSearchComponent, canActivate: [AuthGuard] }
-      //{ path: 'counter', component: CounterComponent },
-      //{ path: 'fetch-data', component: FetchDataComponent },
 
     ]),
     BrowserAnimationsModule,

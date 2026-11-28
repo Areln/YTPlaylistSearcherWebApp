@@ -1,3 +1,64 @@
-mat-grid-tile {
-  background: lightblue;
+.discover {
+  max-width: 1280px;
+  margin: auto;
+  padding: clamp(24px, 5vw, 54px) var(--gutter);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.25rem, 5vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: -.05em;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0;
+}
+
+form button { min-height: 48px; }
+mat-form-field { flex: 1 1 230px; max-width: 540px; min-width: 0; }
+
+.videos {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 14px;
+}
+
+.video {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  min-width: 0;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface);
+  color: inherit;
+  padding: 12px;
+}
+
+.video:hover { border-color: #b8a9dd; box-shadow: var(--shadow); }
+
+.video img {
+  width: 100%;
+  border-radius: 9px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  margin-bottom: 4px;
+}
+
+.video span, .video small { overflow-wrap: anywhere; }
+.video span { font-weight: 700; }
+.video small { color: var(--muted); }
+
+@media (max-width: 480px) {
+  mat-form-field { flex-basis: 100%; }
+  form button { flex: 1; }
+  .videos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .video { padding: 8px; font-size: .875rem; }
 }

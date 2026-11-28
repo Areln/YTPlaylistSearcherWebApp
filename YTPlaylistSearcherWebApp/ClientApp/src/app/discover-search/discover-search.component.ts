@@ -1,19 +1,13 @@
-import { Component, SecurityContext } from '@angular/core';
-import { FormBuilder, FormGroup } from '@angular/forms';
-import { DomSanitizer } from '@angular/platform-browser';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { FormBuilder } from '@angular/forms';
 import { VideoDTO } from '../DTOs/PlaylistDTO';
 import { PlaylistService } from '../services/PlaylistService';
-import {
-  MatDialog,
-  MatDialogRef,
-  MatDialogActions,
-  MatDialogClose,
-  MatDialogTitle,
-  MatDialogContent,
-} from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { DiscoverSearchDetailsComponent } from './discover-search-details/discover-search-details.component';
 
 @Component({
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-discover-search',
   templateUrl: './discover-search.component.html',
   styleUrls: ['./discover-search.component.css']
@@ -29,7 +23,6 @@ export class DiscoverSearchComponent {
 
   constructor(
     private formBuilder: FormBuilder,
-    private sanitizer: DomSanitizer,
     private service: PlaylistService,
     private dialog: MatDialog) {
 
@@ -40,25 +33,35 @@ export class DiscoverSearchComponent {
   }
 
   public GetResults() {
-    var searchString = (String)(this.searchForm.controls['searchInput'].value).toLowerCase();
-
-    if (searchString != null) {
-      this.service.SearchVideos({ SearchPhrase: searchString } as AdvancedSearchRequestDTO).subscribe(searchResults => {
-        this.results = searchResults;
-      },
-        error => {
-          console.error(error);
-          this.errorMessage = 'Error!';
-          this.isLoading = false;
-        });
+    if (this.isLoading) {
+      return;
     }
+    this.isLoading = true;
+    this.errorMessage = null;
+    const searchString = this.searchForm.controls.searchInput.value?.trim() ?? '';
+    this.service.SearchVideos({ SearchPhrase: searchString } as AdvancedSearchRequestDTO).subscribe({
+      next: results => {
+        this.results = results;
+        this.isLoading = false;
+      },
+      error: () => {
+        this.results = undefined;
+        this.errorMessage = 'Could not search videos. Try again.';
+        this.isLoading = false;
+      }
+    });
+  }
+
+  public ClearSearch() {
+    this.searchForm.reset({ searchInput: '' });
+    this.GetResults();
   }
 
   public SelectVideo(video: VideoDTO) {
     this.dialog.open(DiscoverSearchDetailsComponent,
       {
         data: video,
-        maxWidth: "100%",
+        maxWidth: 'calc(100vw - 24px)',
         disableClose: false
       });
   }

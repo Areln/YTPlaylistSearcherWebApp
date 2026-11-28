@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AppModule } from '../app.module';
+import { PlaylistService } from '../services/PlaylistService';
 
 import { LoginComponent } from './login.component';
 
@@ -8,7 +10,11 @@ describe('LoginComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ LoginComponent ]
+      imports: [AppModule],
+      providers: [
+        { provide: PlaylistService, useValue: {} },
+        { provide: 'BASE_URL', useValue: '/' }
+      ]
     })
     .compileComponents();
 
