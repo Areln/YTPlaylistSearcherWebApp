@@ -1,39 +1,82 @@
 import { BrowserModule } from '@angular/platform-browser';
 import { NgModule } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { HttpClientModule } from '@angular/common/http';
+import { HTTP_INTERCEPTORS, HttpClientModule } from '@angular/common/http';
 import { RouterModule } from '@angular/router';
 
 import { AppComponent } from './app.component';
 import { NavMenuComponent } from './nav-menu/nav-menu.component';
-import { HomeComponent } from './home/home.component';
-import { CounterComponent } from './counter/counter.component';
-import { FetchDataComponent } from './fetch-data/fetch-data.component';
-import { TestComponent } from './test/test.component';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { SharedModule } from './shared/shared.module';
+import { ScrollToTopComponent } from './scroll-to-top/scroll-to-top.component';
+import { PlaylistSearchComponent } from './playlist-search/playlist-search.component';
+import { PlaylistsViewComponent } from './playlists-view/playlists-view.component';
+import { LoginComponent } from './login/login.component';
+import { JwtModule } from "@auth0/angular-jwt";
+import { HomeComponent } from './home/home.component';
+import { AuthGuard } from './AuthGuard';
+import { SharedPostsFeedComponent } from './shared-posts-feed/shared-posts-feed.component';
+import { MyProfileComponent } from './my-profile/my-profile.component';
+import { MyPostsComponent } from './my-profile/my-posts/my-posts.component';
+import { DiscoverSearchComponent } from './discover-search/discover-search.component';
+import { DiscoverSearchDetailsComponent } from './discover-search/discover-search-details/discover-search-details.component';
+import { SafePipe } from './safe.pipe';
+import { CommentSectionComponent } from './shared/comment-section/comment-section.component';
+import { TokenInterceptor } from '../TokenInterceptor';
+import { ProfileComponent } from './profile/profile.component';
+
+export function tokenGetter() {
+  return localStorage.getItem("jwt");
+}
 
 @NgModule({
   declarations: [
     AppComponent,
     NavMenuComponent,
     HomeComponent,
-    CounterComponent,
-    FetchDataComponent,
-    TestComponent
+    PlaylistSearchComponent,
+    ScrollToTopComponent,
+    PlaylistsViewComponent,
+    LoginComponent,
+    SharedPostsFeedComponent,
+    MyProfileComponent,
+    MyPostsComponent,
+    DiscoverSearchComponent,
+    DiscoverSearchDetailsComponent,
+    SafePipe,
+    CommentSectionComponent,
+    ProfileComponent
   ],
   imports: [
-    BrowserModule.withServerTransition({ appId: 'ng-cli-universal' }),
+    BrowserModule,
     HttpClientModule,
+    JwtModule.forRoot({
+      config: {
+        tokenGetter: tokenGetter,
+        allowedDomains: ["localhost:7298"],
+        disallowedRoutes: []
+      }
+    }),
     RouterModule.forRoot([
-      { path: '', component: HomeComponent, pathMatch: 'full' },
-      { path: 'counter', component: CounterComponent },
-      { path: 'fetch-data', component: FetchDataComponent },
+      { path: 'loggedout', component: LoginComponent },
+      { path: 'search/:id', component: PlaylistSearchComponent, pathMatch: 'full', canActivate: [AuthGuard] },
+      { path: 'profile/:username', component: ProfileComponent, pathMatch: 'full', canActivate: [AuthGuard] },
+      { path: 'search', component: PlaylistSearchComponent, pathMatch: 'full', canActivate: [AuthGuard] },
+      { path: '', component: PlaylistSearchComponent, pathMatch: 'full', canActivate: [AuthGuard] },
+      { path: 'shared', component: SharedPostsFeedComponent, canActivate: [AuthGuard] },
+      { path: 'discover', component: DiscoverSearchComponent, canActivate: [AuthGuard] }
+
     ]),
     BrowserAnimationsModule,
     SharedModule,
   ],
-  providers: [],
+  providers: [
+    AuthGuard,
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: TokenInterceptor,
+      multi: true
+    }
+  ],
   bootstrap: [AppComponent]
 })
 export class AppModule { }

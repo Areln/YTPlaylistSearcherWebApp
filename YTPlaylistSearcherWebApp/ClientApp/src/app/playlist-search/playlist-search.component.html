@@ -1,0 +1,83 @@
+<section class="search-page">
+  <header class="search-hero" [class.compact]="playlist">
+    <div class="search-heading">
+      <h1>Search a YouTube playlist</h1>
+      <p>Find videos by title or channel within a playlist.</p>
+    </div>
+    <form *ngIf="!playlist" class="search-form load-form" [formGroup]="loadPlaylistForm" (ngSubmit)="PlaylistSubmit()">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>YouTube playlist URL or ID</mat-label>
+        <input formControlName="playlistLink" matInput placeholder="https://www.youtube.com/playlist?list=…" inputmode="url" autocapitalize="none" spellcheck="false">
+      </mat-form-field>
+      <button mat-flat-button type="submit" [disabled]="isLoading">Load playlist</button>
+    </form>
+  </header>
+
+  <div class="workspace">
+    <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Loading playlist"></mat-progress-bar>
+    <p *ngIf="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
+
+    <ng-container *ngIf="!playlist">
+      <app-playlists-view (selectedPlaylist)="PlaylistSelected($event)" (sharedPlaylists)="SharePlaylist($event)"></app-playlists-view>
+    </ng-container>
+
+    <ng-container *ngIf="playlist as selected">
+      <div class="playlist-header panel">
+        <div>
+          <h2>{{ selected.playlistTitle }}</h2>
+          <p>{{ selected.channelOwner }}</p>
+        </div>
+        <div class="playlist-actions">
+          <button mat-button type="button" (click)="RefreshPlaylist()" [disabled]="isLoading">Refresh</button>
+          <button mat-button type="button" (click)="SharePlaylist(selected)">Share</button>
+          <button mat-button type="button" (click)="DeselectPlaylist()" [disabled]="isLoading">Change playlist</button>
+        </div>
+      </div>
+
+      <form class="search-form panel" [formGroup]="resultSearchForm" (ngSubmit)="ResultsSearch()">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Video title or channel</mat-label>
+          <input formControlName="searchInput" matInput>
+        </mat-form-field>
+        <button mat-flat-button type="submit">Search</button>
+        <button mat-button type="button" (click)="ClearSearchString()">Clear</button>
+      </form>
+
+      <p class="result-count" aria-live="polite">{{ videosToDisplay.length }} {{ videosToDisplay.length === 1 ? 'video' : 'videos' }}</p>
+      <p *ngIf="!videosToDisplay.length">No videos found.</p>
+
+      <article *ngFor="let video of pagedVideos" class="video panel">
+        <a class="video-link" [href]="'https://www.youtube.com/watch?v=' + video.videoID" target="_blank" rel="noopener noreferrer">
+          <img *ngIf="video.thumbnail" [src]="video.thumbnail" loading="lazy" alt="">
+          <div>
+            <h3>{{ video.title }}</h3>
+            <p>{{ video.channelTitle }}</p>
+            <p class="video-date" *ngIf="video.addedToPlaylistDate">Added {{ video.addedToPlaylistDate | date }}</p>
+          </div>
+        </a>
+        <div class="video-actions">
+          <button mat-button type="button" aria-label="Share video" (click)="CreateSharedPost('video', video.id)">
+            Share
+          </button>
+          <button mat-button type="button" aria-label="Open video details and comments" (click)="SelectVideo(video)">
+            Details
+          </button>
+        </div>
+      </article>
+
+      <mat-paginator *ngIf="videosToDisplay.length"
+                     [length]="videosToDisplay.length"
+                     [pageIndex]="pageIndex"
+                     [pageSize]="pageSize"
+                     [pageSizeOptions]="[10, 25, 50]"
+                     (page)="pageIndex = $event.pageIndex; pageSize = $event.pageSize"
+                     aria-label="Playlist search result pages">
+      </mat-paginator>
+    </ng-container>
+  </div>
+
+  <aside class="feed panel" aria-label="Shared playlists and videos">
+    <app-shared-posts-feed [preview]="true"></app-shared-posts-feed>
+  </aside>
+</section>
+<app-scroll-to-top></app-scroll-to-top>

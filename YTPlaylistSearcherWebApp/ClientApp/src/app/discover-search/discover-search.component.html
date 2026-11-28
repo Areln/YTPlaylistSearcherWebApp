@@ -1,0 +1,23 @@
+<section class="discover">
+  <h1>Discover videos</h1>
+  <form [formGroup]="searchForm" (ngSubmit)="GetResults()">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Video title or channel</mat-label>
+      <input formControlName="searchInput" matInput>
+    </mat-form-field>
+    <button mat-flat-button type="submit" [disabled]="isLoading">Search</button>
+    <button mat-button type="button" (click)="ClearSearch()" [disabled]="isLoading">Clear</button>
+  </form>
+
+  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Searching videos"></mat-progress-bar>
+  <p *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
+  <p *ngIf="!isLoading && results?.length === 0">No videos found.</p>
+
+  <div class="videos">
+    <button *ngFor="let video of results" type="button" class="video" (click)="SelectVideo(video)">
+      <img *ngIf="video.thumbnail" [src]="video.thumbnail" loading="lazy" alt="">
+      <span>{{ video.title }}</span>
+      <small>{{ video.channelTitle }}</small>
+    </button>
+  </div>
+</section>

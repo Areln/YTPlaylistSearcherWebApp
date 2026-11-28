@@ -1,0 +1,91 @@
+﻿{
+   "CodeGenerationMode": 2,
+   "ContextClassName": "YTPSContext",
+   "ContextNamespace": null,
+   "DefaultDacpacSchema": null,
+   "FilterSchemas": false,
+   "IncludeConnectionString": false,
+   "ModelNamespace": null,
+   "OutputContextPath": "Data",
+   "OutputPath": "Models",
+   "PreserveCasingWithRegex": true,
+   "ProjectRootNamespace": "YTPlaylistSearcherWebApp",
+   "Schemas": null,
+   "SelectedHandlebarsLanguage": 0,
+   "SelectedToBeGenerated": 0,
+   "T4TemplatePath": null,
+   "Tables": [
+      {
+         "Name": "accountstatuses",
+         "ObjectType": 0
+      },
+      {
+         "Name": "followers",
+         "ObjectType": 0
+      },
+      {
+         "Name": "playlists",
+         "ObjectType": 0
+      },
+      {
+         "Name": "playlistsearchhistories",
+         "ObjectType": 0
+      },
+      {
+         "Name": "playlistvideos",
+         "ObjectType": 0
+      },
+      {
+         "Name": "policies",
+         "ObjectType": 0
+      },
+      {
+         "Name": "rolepolicies",
+         "ObjectType": 0
+      },
+      {
+         "Name": "roles",
+         "ObjectType": 0
+      },
+      {
+         "Name": "sharedposts",
+         "ObjectType": 0
+      },
+      {
+         "Name": "userauthentications",
+         "ObjectType": 0
+      },
+      {
+         "Name": "users",
+         "ObjectType": 0
+      },
+      {
+         "Name": "videocomments",
+         "ObjectType": 0
+      },
+      {
+         "Name": "videos",
+         "ObjectType": 0
+      }
+   ],
+   "UiHint": "Superman",
+   "UncountableWords": null,
+   "UseBoolPropertiesWithoutDefaultSql": false,
+   "UseDatabaseNames": false,
+   "UseDateOnlyTimeOnly": false,
+   "UseDbContextSplitting": true,
+   "UseFluentApiOnly": true,
+   "UseHandleBars": false,
+   "UseHierarchyId": false,
+   "UseInflector": true,
+   "UseLegacyPluralizer": false,
+   "UseManyToManyEntity": false,
+   "UseNoDefaultConstructor": false,
+   "UseNoObjectFilter": false,
+   "UseNodaTime": false,
+   "UseNullableReferences": true,
+   "UseSchemaFolders": true,
+   "UseSchemaNamespaces": false,
+   "UseSpatial": false,
+   "UseT4": false
+}

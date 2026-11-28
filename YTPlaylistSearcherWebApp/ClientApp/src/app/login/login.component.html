@@ -1,0 +1,56 @@
+<section class="account">
+  <h1>Search a YouTube playlist</h1>
+  <p>Sign in to find and share videos from playlists.</p>
+
+  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Submitting account form"></mat-progress-bar>
+  <p *ngIf="errorMessage" role="alert" class="error">{{ errorMessage }}</p>
+
+  <mat-accordion>
+    <mat-expansion-panel [expanded]="true">
+      <mat-expansion-panel-header>
+        <mat-panel-title>Sign in</mat-panel-title>
+      </mat-expansion-panel-header>
+
+      <form [formGroup]="loginForm" (ngSubmit)="submitLogin()">
+        <mat-form-field appearance="outline">
+          <mat-label>Email</mat-label>
+          <input matInput type="email" autocomplete="username" formControlName="email" required>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Password</mat-label>
+          <input matInput type="password" autocomplete="current-password" formControlName="password" required>
+        </mat-form-field>
+        <button mat-flat-button type="submit" [disabled]="loginForm.invalid || isLoading">Sign in</button>
+      </form>
+    </mat-expansion-panel>
+
+    <mat-expansion-panel>
+      <mat-expansion-panel-header>
+        <mat-panel-title>Create an account</mat-panel-title>
+      </mat-expansion-panel-header>
+
+      <form [formGroup]="registerForm" (ngSubmit)="submitRegister()">
+        <mat-form-field appearance="outline">
+          <mat-label>Username</mat-label>
+          <input matInput autocomplete="username" formControlName="username" required>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Email</mat-label>
+          <input matInput type="email" autocomplete="email" formControlName="email" required>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Password</mat-label>
+          <input matInput type="password" autocomplete="new-password" formControlName="password" required>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Confirm password</mat-label>
+          <input matInput type="password" autocomplete="new-password" formControlName="confirmPassword" required>
+        </mat-form-field>
+        <p *ngIf="registerForm.hasError('passwordMismatch') && registerForm.controls.confirmPassword.touched" class="error" role="alert">
+          Passwords must match.
+        </p>
+        <button mat-flat-button type="submit" [disabled]="registerForm.invalid || isLoading">Create account</button>
+      </form>
+    </mat-expansion-panel>
+  </mat-accordion>
+</section>

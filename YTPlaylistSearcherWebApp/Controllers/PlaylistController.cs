@@ -1,5 +1,10 @@
-﻿using Microsoft.AspNetCore.DataProtection.KeyManagement;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+using System.Security.Claims;
+using YTPlaylistSearcherWebApp.Data;
+using YTPlaylistSearcherWebApp.DTOs;
+using YTPlaylistSearcherWebApp.Models;
 using YTPlaylistSearcherWebApp.Services;
 
 namespace YTPlaylistSearcherWebApp.Controllers
@@ -10,15 +15,19 @@ namespace YTPlaylistSearcherWebApp.Controllers
     public class PlaylistController : ControllerBase
     {
         private readonly ILogger<PlaylistController> _logger;
+        private readonly YTPSContext _context;
         private readonly IPlaylistService _playlistService;
+        private readonly IHubContext<ShareFeedHub> _shareFeedHub;
 
-        public PlaylistController(ILogger<PlaylistController> logger, IPlaylistService playlistService)
+        public PlaylistController(ILogger<PlaylistController> logger, YTPSContext context, IPlaylistService playlistService, IHubContext<ShareFeedHub> shareFeedHub)
         {
             _logger = logger;
             _playlistService = playlistService;
+            _context = context;
+            _shareFeedHub = shareFeedHub;
         }
 
-        [HttpGet("GetPlaylistFromYT")]
+        [HttpGet("GetPlaylistFromYT"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
         public async Task<IActionResult> GetPlaylistFromYT([FromQuery] string playlistID)
         {
             try
@@ -29,56 +38,171 @@ namespace YTPlaylistSearcherWebApp.Controllers
             catch (Exception e)
             {
                 _logger.LogError(e, "GetPlaylistFromYT");
-                throw;
+                return BadRequest(e.Message + " " + e.InnerException);
             }
         }
 
+        [HttpGet("GetPlaylist"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
+        public async Task<IActionResult> GetPlaylist([FromQuery] string playlistID)
+        {
+            try
+            {
+                var searchBag = new SearchChipBagDTO();
+                searchBag.Chips = new List<SearchChipDTO>();
+                searchBag.Chips.Add(new SearchChipDTO
+                {
+                    ChipType = "OrderVideoBy",
+                    Value = "PublishedDate",
+                    Modifier = "false"
+                });
 
-        //async void GetYoutubePlaylist(string playlistID = "PLNL_Z6NDFLJZafBMO4kA9PbNBq0t-f9hx", int maxResults = 50)
-        //{
-        //    //PLNL_Z6NDFLJZafBMO4kA9PbNBq0t-f9hx defualt id
-        //    var response = JsonConvert.DeserializeObject<YTPlaylist>(await MakeRequest($"{ytHost}/playlistItems?part=snippet%2CcontentDetails&maxResults={maxResults}&playlistId={playlistID}&key={ytKey}", "GET"));
+                var playlistDto = await _playlistService.GetPlaylistSorted(_context, playlistID, searchBag);
+                return Ok(playlistDto);
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "GetPlaylist");
+                return BadRequest(e.Message + " " + e.InnerException);
+            }
+        }
 
-        //    if (response != null)
-        //    {
-        //        Playlist newPlaylist = new Playlist
-        //        {
-        //            createDate = DateTime.Now,
-        //            title = DateTime.Now.ToString(),
-        //            numberOfSongs = response.pageInfo.totalResults,
-        //            songRecords = new List<SongRecord>()
-        //        };
+        [HttpGet("RefreshPlaylist"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
+        public async Task<IActionResult> RefreshPlaylist([FromQuery] string playlistID)
+        {
+            try
+            {
+                var playlistDto = await _playlistService.RefreshPlaylist(_context, playlistID);
+                return Ok(playlistDto);
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "GetPlaylist");
+                return BadRequest(e.Message + " " + e.InnerException);
+            }
+        }
 
-        //        var _playlistID = await AddOrUpdateNewPlaylist(newPlaylist);
+        [HttpGet("GetPlaylists"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
+        public async Task<IActionResult> GetPlaylists()
+        {
+            try
+            {
+                var playlistDto = await _playlistService.GetPlaylists(_context);
+                return Ok(playlistDto);
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "GetPlaylists");
+                return BadRequest(e.Message + " " + e.InnerException);
+            }
+        }
 
-        //        //get all playlist items into one list
-        //        var _nextPageToken = response.nextPageToken;
-        //        var totalPlaylistItems = response.items.ToList();
+        [HttpGet("GetSharedPosts"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
+        public async Task<IActionResult> GetSharedPosts()
+        {
+            try
+            {
+                var username = User.Identity.Name;
+                var playlistDto = await _playlistService.GetSharedPosts(_context, username);
+                return Ok(playlistDto);
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "GetSharedPosts");
+                return BadRequest(e.Message + " " + e.InnerException);
+            }
+        }
 
-        //        while (totalPlaylistItems.Count < response.pageInfo.totalResults)
-        //        {
-        //            var tempResponse = JsonConvert.DeserializeObject<YTPlaylistItemContainer>(await MakeRequest($"{ytHost}/playlistItems?part=snippet%2CcontentDetails&maxResults={maxResults}&pageToken={_nextPageToken}&playlistId={playlistID}&key={ytKey}", "GET"));
-        //            _nextPageToken = tempResponse.nextPageToken;
-        //            totalPlaylistItems.AddRange(tempResponse.items);
-        //        }
+        [HttpPost("CreateSharedPost"), Authorize(Roles = "Admin, Trusted, Standard")]
+        public async Task<IActionResult> CreateSharedPost([FromBody] CreateSharedPostModel sharedPostModel)
+        {
+            try
+            {
+                sharedPostModel.UserName = User.FindFirst(ClaimTypes.Name).Value;
+                var postID = await _playlistService.CreateSharedPost(_context, sharedPostModel, _shareFeedHub);
+                return Ok(postID);
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "GetSharedPosts");
+                return BadRequest(e.Message + " " + e.InnerException);
+            }
+        }
 
-        //        //start downloading videos
-        //        foreach (var item in totalPlaylistItems)
-        //        {
-        //            var _songRecord = await Control.Instance.DownloadVideo(item);
-        //            newPlaylist.songRecords.Add(_songRecord);
+        [HttpPost("DeletePost"), Authorize(Roles = "Admin, Trusted, Standard")]
+        public async Task<IActionResult> DeletePost([FromBody] int id)
+        {
+            try
+            {
+                var username = User.Identity.Name;
+                var wasDeleted = await _playlistService.DeletePost(_context, _shareFeedHub, id, username);
+                return Ok(wasDeleted);
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "GetSharedPosts");
+                return BadRequest(e.Message + " " + e.InnerException);
+            }
+        }
 
-        //            var temp = new PlaylistRecord
-        //            {
-        //                createDate = DateTime.Now,
-        //                playlistID = _playlistID,
-        //                songRecordID = _songRecord.recordID
-        //            };
-        //            await CreateNewPlaylistRecord(temp);
-        //        }
+        [HttpPost("SearchVideos")]
+        public async Task<IActionResult> SearchVideos([FromBody] AdvancedSearchRequestDTO searchRequest)
+        {
+            try
+            {
+                var searchResults = await _playlistService.SearchVideos(_context, searchRequest);
+                return Ok(searchResults);
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "SearchVideos");
+                return BadRequest(e.Message + " " + e.InnerException);
+            }
+        }
 
-        //        //await AddOrUpdateNewPlaylist(newPlaylist);
-        //    }
-        //}
+        [HttpGet("GetVideoComments/{videoID}"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
+        public async Task<IActionResult> GetVideoDetails(int videoID)
+        {
+            try
+            {
+                var videoComments = await _playlistService.GetVideoComments(_context, videoID, User.FindFirst(ClaimTypes.Upn).Value);
+                return Ok(videoComments);
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "GetVideoComments");
+                return BadRequest(e.Message + " " + e.InnerException);
+            }
+        }
+
+        [HttpPost("CreateComment"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
+        public async Task<IActionResult> CreateComment([FromBody] VideoCommentDTO newComment)
+        {
+            try
+            {
+                newComment.User = new UserDTO { UserID = int.Parse(User.FindFirst(ClaimTypes.Upn).Value) };
+                await _playlistService.CreateComment(_context, newComment);
+                return Ok();
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "GetVideoComments");
+                return BadRequest(e.Message + " " + e.InnerException);
+            }
+        }
+
+        [HttpPost("DeleteComment"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
+        public async Task<IActionResult> DeleteComment([FromBody] VideoCommentDTO newComment)
+        {
+            try
+            {
+                await _playlistService.DeleteComment(_context, newComment, int.Parse(User.FindFirst(ClaimTypes.Upn).Value));
+                return Ok();
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "GetVideoComments");
+                return BadRequest(e.Message + " " + e.InnerException);
+            }
+        }
     }
 }

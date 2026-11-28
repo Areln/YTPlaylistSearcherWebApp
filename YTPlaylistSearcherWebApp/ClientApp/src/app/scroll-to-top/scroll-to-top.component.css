@@ -1,0 +1,8 @@
+.scroll-to-top {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 100;
+}
+
+button span { font-size: 1.4rem; }

@@ -1,0 +1,18 @@
+<section aria-labelledby="recent-playlists-heading">
+  <h2 id="recent-playlists-heading">Previously searched playlists</h2>
+  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Loading previously searched playlists"></mat-progress-bar>
+  <p *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
+  <p *ngIf="!isLoading && !errorMessage && !playlists.length">No playlists have been searched yet.</p>
+
+  <ul>
+    <li *ngFor="let playlist of playlists">
+      <button type="button" (click)="playlistClick(playlist.playlistID)">
+        <app-thumbnail-preview [urls]="playlist.previewThumbnails ?? []"></app-thumbnail-preview>
+        <span class="description">
+          <strong>{{ playlist.playlistTitle }}</strong>
+          <small>{{ playlist.channelOwner }}</small>
+        </span>
+      </button>
+    </li>
+  </ul>
+</section>

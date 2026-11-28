@@ -1,0 +1,26 @@
+
+
+<mat-card class="video-detail">
+  <mat-card-header>
+    <mat-card-title>{{data.title}}</mat-card-title>
+    <mat-card-subtitle>{{data.channelTitle}}</mat-card-subtitle>
+  </mat-card-header>
+  <div class="player">
+    <iframe [src]="GetVideoID(data.videoID) | safe"
+            title="YouTube video player"
+            frameborder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowfullscreen>
+    </iframe>
+  </div>
+
+  <mat-card-content *ngIf="data.playlists?.length">
+    <div *ngFor="let item of data.playlists">
+      {{item.playlistTitle}}
+      <mat-divider></mat-divider>
+    </div>
+  </mat-card-content>
+
+  <app-comment-section [videoID]="data.id"></app-comment-section>
+
+</mat-card>

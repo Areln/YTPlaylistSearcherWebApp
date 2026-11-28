@@ -1,0 +1,14 @@
+.video-detail { width: min(560px, calc(100vw - 24px)); }
+
+mat-card-header { padding-bottom: 16px; overflow-wrap: anywhere; }
+
+.player { background: #19142b; }
+
+iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+}
+
+mat-card-content { padding-block: 12px; }

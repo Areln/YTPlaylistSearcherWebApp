@@ -1,0 +1,30 @@
+<section class="feed" [class.preview]="preview" aria-label="Recently shared">
+  <header class="feed-header">
+    <h2>Recently shared</h2>
+    <a *ngIf="preview && sharedPosts.length > previewLimit" routerLink="/shared">View all</a>
+  </header>
+
+  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Loading shared items"></mat-progress-bar>
+  <p *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
+  <p *ngIf="!isLoading && !errorMessage && !sharedPosts.length">No shared playlists or videos yet.</p>
+
+  <ul>
+    @for (post of (preview ? (sharedPosts | slice:0:previewLimit) : sharedPosts); track post.postID) {
+      <li>
+        <a class="post-link"
+           [href]="(post.type === 'playlist' ? 'https://www.youtube.com/playlist?list=' : 'https://www.youtube.com/watch?v=') + post.link"
+           target="_blank" rel="noopener noreferrer">
+          <app-thumbnail-preview [urls]="post.previewThumbnails"></app-thumbnail-preview>
+          <span class="post-copy">
+            <span class="post-type">{{ post.type === 'playlist' ? 'Playlist' : 'Video' }}</span>
+            <strong>{{ post.content }}</strong>
+          </span>
+        </a>
+        <div class="post-footer">
+          <p>Shared by <strong>{{ post.userName }}</strong><br>{{ post.sharedDate }}</p>
+          <button *ngIf="post.isOwned" type="button" (click)="DeletePost(post)" [attr.aria-label]="'Delete shared post ' + post.content">Delete</button>
+        </div>
+      </li>
+    }
+  </ul>
+</section>

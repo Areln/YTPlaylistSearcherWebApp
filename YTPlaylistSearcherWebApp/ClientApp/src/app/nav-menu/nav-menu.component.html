@@ -1,32 +1,14 @@
-<header>
-  <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-    <div class="container">
-      <a class="navbar-brand" [routerLink]="['/']">YTPlaylistSearcherWebApp</a>
-      <button class="navbar-toggler"
-              type="button"
-              data-toggle="collapse"
-              data-target=".navbar-collapse"
-              aria-label="Toggle navigation"
-              [attr.aria-expanded]="isExpanded"
-              (click)="toggle()">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <div class="navbar-collapse collapse d-sm-inline-flex justify-content-end"
-           [ngClass]="{ show: isExpanded }">
-        <ul class="navbar-nav flex-grow">
-          <!--<li class="nav-item"
-              [routerLinkActive]="['link-active']"
-              [routerLinkActiveOptions]="{ exact: true }">
-            <a class="nav-link text-dark" [routerLink]="['/']">Home</a>
-          </li>
-          <li class="nav-item" [routerLinkActive]="['link-active']">
-            <a class="nav-link text-dark" [routerLink]="['/counter']">Counter</a>
-          </li>
-          <li class="nav-item" [routerLinkActive]="['link-active']">
-            <a class="nav-link text-dark" [routerLink]="['/fetch-data']">Fetch data</a>
-          </li>-->
-        </ul>
-      </div>
+<header class="site-header">
+  <nav class="site-nav" aria-label="Main navigation">
+    <a class="brand" routerLink="/">
+      <span class="brand-icon" aria-hidden="true"></span>
+      Playlist Search
+    </a>
+    <div class="nav-links" *ngIf="isLoggedIn">
+      <a routerLink="/search" routerLinkActive="active" ariaCurrentWhenActive="page">Search</a>
+      <a routerLink="/discover" routerLinkActive="active" ariaCurrentWhenActive="page">Discover</a>
+      <a routerLink="/shared" routerLinkActive="active" ariaCurrentWhenActive="page">Shared</a>
+      <button type="button" (click)="logout()">Log out</button>
     </div>
   </nav>
 </header>
