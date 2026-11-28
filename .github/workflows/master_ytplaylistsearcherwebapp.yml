@@ -18,36 +18,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up .NET Core
-        uses: actions/setup-dotnet@v4
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 'v6.0'
+          global-json-file: global.json
 
-      - name: Build with dotnet
-        run: dotnet build --configuration Release
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.3'
+          cache: npm
+          cache-dependency-path: YTPlaylistSearcherWebApp/ClientApp/package-lock.json
 
-      - name: dotnet publish
-        run: dotnet publish -c Release -o "${{env.DOTNET_ROOT}}/myapp"
+      - name: Publish app and Angular client
+        run: dotnet publish YTPlaylistSearcherWebApp/YTPlaylistSearcherWebApp.csproj --configuration Release --self-contained false --output "${{ runner.temp }}/myapp"
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
           name: .net-app
-          path: ${{env.DOTNET_ROOT}}/myapp
+          path: ${{ runner.temp }}/myapp
+          if-no-files-found: error
 
   deploy:
     runs-on: windows-latest
     needs: build
     permissions:
       id-token: write #This is required for requesting the JWT
-      contents: read #This is required for actions/checkout
 
     steps:
       - name: Download artifact from build job
         uses: actions/download-artifact@v4
         with:
           name: .net-app
-      
+          path: myapp
+
       - name: Login to Azure
         uses: azure/login@v2
         with:
@@ -61,5 +66,4 @@ jobs:
         with:
           app-name: 'YTPlaylistSearcherWebApp'
           slot-name: 'Production'
-          package: .
-          
+          package: myapp
