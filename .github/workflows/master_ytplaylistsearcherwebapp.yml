@@ -1,5 +1,4 @@
-# Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
-# More GitHub Actions for Azure: https://github.com/Azure/actions
+# Azure App Service package deployment: https://learn.microsoft.com/azure/app-service/deploy-run-package
 
 name: Build and deploy ASP.Net Core app to Azure Web App - YTPlaylistSearcherWebApp
 
@@ -74,13 +73,33 @@ jobs:
           tenant-id: "1b39d67f-a766-4933-808c-054f4e75d3c9"
           subscription-id: "32dfeda2-a394-47e4-a7db-9803d79cef10"
 
-      - name: Deploy to Azure Web App
-        id: deploy-to-webapp
-        uses: azure/webapps-deploy@v3
-        with:
-          app-name: 'YTPlaylistSearcherWebApp'
-          slot-name: 'Production'
-          package: myapp/myapp.zip
+      - name: Configure Azure to run the published package
+        shell: pwsh
+        run: |
+          $app = @('--resource-group', 'Damn', '--name', 'YTPlaylistSearcherWebApp')
+          $query = "[?name=='WEBSITE_RUN_FROM_PACKAGE' || name=='SCM_DO_BUILD_DURING_DEPLOYMENT'].{name:name,value:value}"
+          $settings = az webapp config appsettings list @app --query $query --output json --only-show-errors
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the App Service deployment settings.' }
+          $values = @{}
+          foreach ($setting in ($settings | ConvertFrom-Json)) {
+            $values[$setting.name] = $setting.value
+          }
+          if ($values['WEBSITE_RUN_FROM_PACKAGE'] -ne '1' -or $values['SCM_DO_BUILD_DURING_DEPLOYMENT'] -ne 'false') {
+            az webapp config appsettings set @app --settings WEBSITE_RUN_FROM_PACKAGE=1 SCM_DO_BUILD_DURING_DEPLOYMENT=false --output none --only-show-errors
+            if ($LASTEXITCODE -ne 0) { throw 'Could not configure run-from-package on the production app.' }
+          }
+
+      - name: Deploy to Azure with Kudu ZIP Deploy
+        shell: pwsh
+        run: |
+          $package = (Resolve-Path -LiteralPath 'myapp/myapp.zip').Path
+          $accessToken = az account get-access-token --query accessToken --output tsv --only-show-errors
+          if ($LASTEXITCODE -ne 0 -or -not $accessToken) { throw 'Could not obtain a token for Kudu.' }
+          $token = ConvertTo-SecureString $accessToken -AsPlainText -Force
+          $response = Invoke-WebRequest -Uri 'https://ytplaylistsearcherwebapp.scm.azurewebsites.net/api/zipdeploy' `
+            -Method Post -InFile $package -ContentType 'application/zip' -Authentication Bearer -Token $token `
+            -MaximumRedirection 0 -TimeoutSec 230
+          Write-Host "Kudu ZIP Deploy returned HTTP $([int]$response.StatusCode)."
 
       - name: Verify the deployed release
         shell: pwsh
@@ -88,20 +107,23 @@ jobs:
           $site = 'https://ytplaylistsearcherwebapp.azurewebsites.net'
           $headers = @{ 'Cache-Control' = 'no-cache' }
           for ($attempt = 1; $attempt -le 12; $attempt++) {
+            $path = '/deployment-version.json'
             try {
               $query = "?verify=$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$attempt"
-              $version = Invoke-RestMethod -Uri "$site/deployment-version.json$query" -Headers $headers -TimeoutSec 15
+              $version = Invoke-RestMethod -Uri "$site$path$query" -Headers $headers -TimeoutSec 15
               if ($version.commit -eq $env:GITHUB_SHA -and $version.bundle) {
-                $page = Invoke-WebRequest -Uri "$site/$query" -Headers $headers -TimeoutSec 15
+                $path = '/'
+                $page = Invoke-WebRequest -Uri "$site$path$query" -Headers $headers -TimeoutSec 15
                 if ($page.Content.Contains($version.bundle)) {
-                  Invoke-WebRequest -Uri "$site/$($version.bundle)$query" -Headers $headers -TimeoutSec 15 | Out-Null
+                  $path = "/$($version.bundle)"
+                  Invoke-WebRequest -Uri "$site$path$query" -Headers $headers -TimeoutSec 15 | Out-Null
                   Write-Host "Verified deployed commit $env:GITHUB_SHA."
                   exit 0
                 }
               }
               Write-Host "Attempt $attempt has not reached the new release yet."
             } catch {
-              Write-Host "Attempt ${attempt}: $($_.Exception.Message)"
+              Write-Host "Attempt $attempt requesting ${path}: $($_.Exception.Message)"
             }
             if ($attempt -lt 12) { Start-Sleep -Seconds 5 }
           }
