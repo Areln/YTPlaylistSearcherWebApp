@@ -33,11 +33,25 @@ jobs:
       - name: Publish app and Angular client
         run: dotnet publish YTPlaylistSearcherWebApp/YTPlaylistSearcherWebApp.csproj --configuration Release --self-contained false --output "${{ runner.temp }}/myapp"
 
+      - name: Package published files
+        shell: pwsh
+        run: |
+          $publish = Join-Path $env:RUNNER_TEMP 'myapp'
+          $wwwroot = Join-Path $publish 'wwwroot'
+          $index = Get-Content -LiteralPath (Join-Path $wwwroot 'index.html') -Raw
+          $bundle = [regex]::Match($index, 'src="(main-[A-Za-z0-9]+\.js)"').Groups[1].Value
+          if (-not $bundle -or -not (Test-Path -LiteralPath (Join-Path $wwwroot $bundle) -PathType Leaf)) {
+            throw 'The published index does not reference an Angular entry bundle.'
+          }
+          @{ commit = $env:GITHUB_SHA; bundle = $bundle } | ConvertTo-Json -Compress |
+            Set-Content -LiteralPath (Join-Path $wwwroot 'deployment-version.json') -Encoding utf8
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($publish, (Join-Path $env:RUNNER_TEMP 'myapp.zip'))
+
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
           name: .net-app
-          path: ${{ runner.temp }}/myapp
+          path: ${{ runner.temp }}/myapp.zip
           if-no-files-found: error
 
   deploy:
@@ -66,4 +80,29 @@ jobs:
         with:
           app-name: 'YTPlaylistSearcherWebApp'
           slot-name: 'Production'
-          package: myapp
+          package: myapp/myapp.zip
+
+      - name: Verify the deployed release
+        shell: pwsh
+        run: |
+          $site = 'https://ytplaylistsearcherwebapp.azurewebsites.net'
+          $headers = @{ 'Cache-Control' = 'no-cache' }
+          for ($attempt = 1; $attempt -le 12; $attempt++) {
+            try {
+              $query = "?verify=$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$attempt"
+              $version = Invoke-RestMethod -Uri "$site/deployment-version.json$query" -Headers $headers -TimeoutSec 15
+              if ($version.commit -eq $env:GITHUB_SHA -and $version.bundle) {
+                $page = Invoke-WebRequest -Uri "$site/$query" -Headers $headers -TimeoutSec 15
+                if ($page.Content.Contains($version.bundle)) {
+                  Invoke-WebRequest -Uri "$site/$($version.bundle)$query" -Headers $headers -TimeoutSec 15 | Out-Null
+                  Write-Host "Verified deployed commit $env:GITHUB_SHA."
+                  exit 0
+                }
+              }
+              Write-Host "Attempt $attempt has not reached the new release yet."
+            } catch {
+              Write-Host "Attempt ${attempt}: $($_.Exception.Message)"
+            }
+            if ($attempt -lt 12) { Start-Sleep -Seconds 5 }
+          }
+          throw 'The public site did not serve the published commit and Angular bundle.'
