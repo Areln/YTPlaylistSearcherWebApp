@@ -50,7 +50,7 @@ export class PlaylistService {
   }
 
   SearchVideos(search: AdvancedSearchRequestDTO) {
-    return this.http.post<any>(this.baseUrl + 'playlist/SearchVideos', search);
+    return this.http.post<VideoDTO[]>(this.baseUrl + 'playlist/SearchVideos', search);
   }
 
   GetVideoComments(id: number) {

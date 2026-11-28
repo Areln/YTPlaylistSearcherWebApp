@@ -1,23 +1,47 @@
 <section class="discover">
-  <h1>Discover videos</h1>
-  <form [formGroup]="searchForm" (ngSubmit)="GetResults()">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Video title or channel</mat-label>
-      <input formControlName="searchInput" matInput>
-    </mat-form-field>
-    <button mat-flat-button type="submit" [disabled]="isLoading">Search</button>
-    <button mat-button type="button" (click)="ClearSearch()" [disabled]="isLoading">Clear</button>
-  </form>
+  <header class="discover-header">
+    <h1>Discover videos</h1>
+    <p>Search by title or channel across previously searched playlists.</p>
 
-  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Searching videos"></mat-progress-bar>
-  <p *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
-  <p *ngIf="!isLoading && results?.length === 0">No videos found.</p>
+    <form [formGroup]="searchForm" (ngSubmit)="GetResults()" aria-label="Search videos">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Video title or channel</mat-label>
+        <input formControlName="searchInput" matInput type="search" enterkeyhint="search">
+      </mat-form-field>
+      <button mat-flat-button type="submit" [disabled]="isLoading">Search</button>
+      <button mat-button type="button" (click)="ClearSearch()" [disabled]="isLoading || (!searchForm.controls.searchInput.value && !submittedQuery)">Clear</button>
+    </form>
+  </header>
 
-  <div class="videos">
-    <button *ngFor="let video of results" type="button" class="video" (click)="SelectVideo(video)">
-      <img *ngIf="video.thumbnail" [src]="video.thumbnail" loading="lazy" alt="">
-      <span>{{ video.title }}</span>
-      <small>{{ video.channelTitle }}</small>
-    </button>
-  </div>
+  @if (isLoading) {
+    <mat-progress-bar mode="indeterminate" aria-label="Searching videos"></mat-progress-bar>
+  } @else if (errorMessage) {
+    <div class="notice" role="alert">
+      <p>{{ errorMessage }}</p>
+      <button mat-button type="button" (click)="GetResults()">Retry</button>
+    </div>
+  } @else if (results; as videos) {
+    <section aria-labelledby="discover-results-heading">
+      <header class="results-heading">
+        <h2 id="discover-results-heading">{{ submittedQuery ? 'Search results' : 'Browse videos' }}</h2>
+        <span aria-live="polite">{{ videos.length }} {{ videos.length === 1 ? 'video' : 'videos' }}</span>
+      </header>
+      @if (!videos.length) {
+        <p class="notice">No videos found. Try another title or channel.</p>
+      }
+      <ul class="videos">
+        @for (video of videos; track video.id) {
+          <li>
+            <button type="button" class="video" (click)="SelectVideo(video)">
+              <app-thumbnail-preview [urls]="video.thumbnail ? [video.thumbnail] : []"></app-thumbnail-preview>
+              <span class="video-copy">
+                <strong>{{ video.title }}</strong>
+                <small>{{ video.channelTitle }}</small>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
 </section>

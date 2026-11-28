@@ -1,30 +1,22 @@
-import { Component, Inject, Input, SecurityContext } from '@angular/core';
-import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { DomSanitizer } from '@angular/platform-browser';
+import { ChangeDetectionStrategy, Component, Inject } from '@angular/core';
+import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { VideoDTO } from '../../DTOs/PlaylistDTO';
 
 @Component({
   standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-discover-search-details',
   templateUrl: './discover-search-details.component.html',
   styleUrls: ['./discover-search-details.component.css']
 })
 export class DiscoverSearchDetailsComponent {
 
-  constructor(public dialogRef: MatDialogRef<DiscoverSearchDetailsComponent>,
-    private sanitizer: DomSanitizer,
-    @Inject(MAT_DIALOG_DATA) public data: VideoDTO)
-  {
+  readonly embedUrl: string;
+  readonly watchUrl: string;
 
-  }
-
-  public GetVideoID(unsanitizedID: string): string {
-    return 'https://www.youtube-nocookie.com/embed/' + unsanitizedID;
-    //var sanitizedID = this.sanitizer.sanitize(SecurityContext.URL, 'https://www.youtube-nocookie.com/embed/' + unsanitizedID);
-    //console.log(sanitizedID);
-    //if (sanitizedID) {
-    //  return sanitizedID;
-    //}
-    //return "";
+  constructor(@Inject(MAT_DIALOG_DATA) public data: VideoDTO) {
+    const id = encodeURIComponent(data.videoID);
+    this.embedUrl = 'https://www.youtube-nocookie.com/embed/' + id;
+    this.watchUrl = 'https://www.youtube.com/watch?v=' + id;
   }
 }

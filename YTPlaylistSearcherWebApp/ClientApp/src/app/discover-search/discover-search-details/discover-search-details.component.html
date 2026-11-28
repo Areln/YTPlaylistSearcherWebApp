@@ -1,26 +1,34 @@
+<header class="dialog-header">
+  <div>
+    <h2 mat-dialog-title>{{ data.title }}</h2>
+    <p *ngIf="data.channelTitle">{{ data.channelTitle }}</p>
+  </div>
+  <button mat-button mat-dialog-close type="button" aria-label="Close video details">Close</button>
+</header>
 
-
-<mat-card class="video-detail">
-  <mat-card-header>
-    <mat-card-title>{{data.title}}</mat-card-title>
-    <mat-card-subtitle>{{data.channelTitle}}</mat-card-subtitle>
-  </mat-card-header>
+<mat-dialog-content>
   <div class="player">
-    <iframe [src]="GetVideoID(data.videoID) | safe"
+    <iframe [src]="embedUrl | safe"
             title="YouTube video player"
-            frameborder="0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowfullscreen>
     </iframe>
   </div>
+  <a mat-button class="watch-link" [href]="watchUrl" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
 
-  <mat-card-content *ngIf="data.playlists?.length">
-    <div *ngFor="let item of data.playlists">
-      {{item.playlistTitle}}
-      <mat-divider></mat-divider>
-    </div>
-  </mat-card-content>
+  <details *ngIf="data.description" class="description">
+    <summary>Video description</summary>
+    <p>{{ data.description }}</p>
+  </details>
+
+  <section *ngIf="data.playlists?.length" class="related">
+    <h3>Appears in</h3>
+    <ul>
+      <li *ngFor="let item of data.playlists">
+        <a mat-dialog-close [routerLink]="['/search', item.playlistID]">{{ item.playlistTitle }}</a>
+      </li>
+    </ul>
+  </section>
 
   <app-comment-section [videoID]="data.id"></app-comment-section>
-
-</mat-card>
+</mat-dialog-content>

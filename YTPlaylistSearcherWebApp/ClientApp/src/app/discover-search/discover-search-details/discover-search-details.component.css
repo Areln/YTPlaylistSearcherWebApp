@@ -1,8 +1,42 @@
-.video-detail { width: min(560px, calc(100vw - 24px)); }
+:host {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, calc(100vw - 24px));
+  min-height: 0;
+  color: var(--ink);
+}
 
-mat-card-header { padding-bottom: 16px; overflow-wrap: anywhere; }
+.dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px clamp(14px, 3vw, 24px);
+  border-bottom: 1px solid var(--line);
+}
 
-.player { background: #19142b; }
+.dialog-header > div { min-width: 0; overflow-wrap: anywhere; }
+.dialog-header h2 {
+  margin: 0;
+  padding: 0;
+  font-size: clamp(1.1rem, 3vw, 1.45rem);
+  font-weight: 800;
+  line-height: 1.25;
+}
+.dialog-header h2::before { display: none; }
+.dialog-header p { color: var(--muted); margin: 4px 0 0; }
+.dialog-header button { flex-shrink: 0; min-height: 44px; }
+
+mat-dialog-content {
+  padding: 14px clamp(14px, 3vw, 24px) 22px;
+  max-height: min(70dvh, 760px);
+}
+
+.player {
+  background: #19142b;
+  border-radius: 12px;
+  overflow: hidden;
+}
 
 iframe {
   display: block;
@@ -11,4 +45,10 @@ iframe {
   border: 0;
 }
 
-mat-card-content { padding-block: 12px; }
+.watch-link { margin: 6px 0 10px; min-height: 44px; }
+.description, .related { margin: 0 0 14px; }
+.description summary { cursor: pointer; font-weight: 700; padding-block: 8px; }
+.description p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 0; }
+.related h3 { font-size: 1rem; margin: 0 0 6px; }
+.related ul { margin: 0; padding-inline-start: 20px; }
+.related a { color: var(--accent); overflow-wrap: anywhere; }

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder } from '@angular/forms';
 import { VideoDTO } from '../DTOs/PlaylistDTO';
 import { PlaylistService } from '../services/PlaylistService';
@@ -12,23 +13,23 @@ import { DiscoverSearchDetailsComponent } from './discover-search-details/discov
   templateUrl: './discover-search.component.html',
   styleUrls: ['./discover-search.component.css']
 })
-export class DiscoverSearchComponent {
+export class DiscoverSearchComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
 
   searchForm = this.formBuilder.group({
     searchInput: [''],
   });
   results: VideoDTO[] | undefined;
+  submittedQuery = '';
   isLoading: boolean = false;
   errorMessage: string | null | undefined;
 
   constructor(
     private formBuilder: FormBuilder,
     private service: PlaylistService,
-    private dialog: MatDialog) {
+    private dialog: MatDialog) {}
 
-  }
-
-  private ngOnInit() {
+  ngOnInit() {
     this.GetResults();
   }
 
@@ -39,17 +40,19 @@ export class DiscoverSearchComponent {
     this.isLoading = true;
     this.errorMessage = null;
     const searchString = this.searchForm.controls.searchInput.value?.trim() ?? '';
-    this.service.SearchVideos({ SearchPhrase: searchString } as AdvancedSearchRequestDTO).subscribe({
-      next: results => {
-        this.results = results;
-        this.isLoading = false;
-      },
-      error: () => {
-        this.results = undefined;
-        this.errorMessage = 'Could not search videos. Try again.';
-        this.isLoading = false;
-      }
-    });
+    this.submittedQuery = searchString;
+    this.service.SearchVideos({ SearchPhrase: searchString } as AdvancedSearchRequestDTO)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: results => {
+          this.results = results;
+          this.isLoading = false;
+        },
+        error: () => {
+          this.results = undefined;
+          this.errorMessage = 'Could not search videos. Try again.';
+          this.isLoading = false;
+        }
+      });
   }
 
   public ClearSearch() {

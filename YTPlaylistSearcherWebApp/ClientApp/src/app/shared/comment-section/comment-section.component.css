@@ -1,3 +1,39 @@
-.example-full-width {
-  width: 100%;
+mat-expansion-panel {
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+mat-panel-title { font-weight: 800; }
+mat-panel-description { justify-content: flex-end; color: var(--muted); }
+
+form {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding-block: 10px 14px;
+}
+
+mat-form-field { width: 100%; }
+textarea { resize: vertical; }
+form button, .delete { min-height: 44px; }
+
+ul { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+ul:empty { margin: 0; }
+
+li {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+  padding: 10px 12px;
+}
+
+.comment-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; overflow-wrap: anywhere; }
+.comment-meta span, .empty { color: var(--muted); }
+.comment-meta span { font-size: .8rem; align-self: center; }
+.comment-body { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.delete, .error, .load-error { color: var(--danger); }
+.load-error { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+@media (max-width: 540px) {
+  form button { justify-self: stretch; }
 }
