@@ -1,6 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
 using System.Security.Claims;
 using YTPlaylistSearcherWebApp.Data;
 using YTPlaylistSearcherWebApp.DTOs;
@@ -17,14 +16,12 @@ namespace YTPlaylistSearcherWebApp.Controllers
         private readonly ILogger<PlaylistController> _logger;
         private readonly YTPSContext _context;
         private readonly IPlaylistService _playlistService;
-        private readonly IHubContext<ShareFeedHub> _shareFeedHub;
 
-        public PlaylistController(ILogger<PlaylistController> logger, YTPSContext context, IPlaylistService playlistService, IHubContext<ShareFeedHub> shareFeedHub)
+        public PlaylistController(ILogger<PlaylistController> logger, YTPSContext context, IPlaylistService playlistService)
         {
             _logger = logger;
             _playlistService = playlistService;
             _context = context;
-            _shareFeedHub = shareFeedHub;
         }
 
         [HttpGet("GetPlaylistFromYT"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
@@ -66,7 +63,7 @@ namespace YTPlaylistSearcherWebApp.Controllers
             }
         }
 
-        [HttpGet("RefreshPlaylist"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
+        [HttpPost("RefreshPlaylist"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
         public async Task<IActionResult> RefreshPlaylist([FromQuery] string playlistID)
         {
             try
@@ -118,7 +115,7 @@ namespace YTPlaylistSearcherWebApp.Controllers
             try
             {
                 sharedPostModel.UserName = User.FindFirst(ClaimTypes.Name).Value;
-                var postID = await _playlistService.CreateSharedPost(_context, sharedPostModel, _shareFeedHub);
+                var postID = await _playlistService.CreateSharedPost(_context, sharedPostModel);
                 return Ok(postID);
             }
             catch (Exception e)
@@ -134,7 +131,7 @@ namespace YTPlaylistSearcherWebApp.Controllers
             try
             {
                 var username = User.Identity.Name;
-                var wasDeleted = await _playlistService.DeletePost(_context, _shareFeedHub, id, username);
+                var wasDeleted = await _playlistService.DeletePost(_context, id, username);
                 return Ok(wasDeleted);
             }
             catch (Exception e)
@@ -144,7 +141,7 @@ namespace YTPlaylistSearcherWebApp.Controllers
             }
         }
 
-        [HttpPost("SearchVideos")]
+        [HttpPost("SearchVideos"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
         public async Task<IActionResult> SearchVideos([FromBody] AdvancedSearchRequestDTO searchRequest)
         {
             try

@@ -1,14 +1,16 @@
+import { Subject, tap } from 'rxjs';
 import { HttpClient } from "@angular/common/http";
 import { Inject, Injectable } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { AdvancedSearchRequestDTO } from "../discover-search/discover-search.component";
 import { PlaylistDTO, VideoDTO } from "../DTOs/PlaylistDTO";
 import { SharedPostDTO } from "../DTOs/SharedPostDTO";
-import { AuthenticatedResponse } from "../login/login.component";
+import { BrowserSession } from "../AuthGuard";
 import { IVideoCommentDTO } from "../DTOs/IVideoCommentDTO";
 
 @Injectable({providedIn: 'root'})
 export class PlaylistService {
+  readonly sharedPostsChanged = new Subject<void>();
 
   constructor(private http: HttpClient,
     @Inject('BASE_URL') private baseUrl: string,
@@ -18,11 +20,11 @@ export class PlaylistService {
 
   SubmitLogin(loginData: any)
   {
-    return this.http.post<AuthenticatedResponse>(this.baseUrl + 'login/Submit', loginData);
+    return this.http.post<BrowserSession>(this.baseUrl + 'login/Submit', loginData);
   }
 
   SubmitRegistration(registerData: any) {
-    return this.http.post<AuthenticatedResponse>(this.baseUrl + 'login/Register', registerData);
+    return this.http.post<BrowserSession>(this.baseUrl + 'login/Register', registerData);
   }
 
   GetPlaylist(id: string) {
@@ -30,7 +32,7 @@ export class PlaylistService {
   }
 
   RefreshPlaylist(id: string) {
-    return this.http.get<PlaylistDTO>(this.baseUrl + 'playlist/RefreshPlaylist?playlistID=' + id);
+    return this.http.post<PlaylistDTO>(this.baseUrl + 'playlist/RefreshPlaylist?playlistID=' + id, {});
   }
 
   GetPlaylists() {
@@ -42,7 +44,7 @@ export class PlaylistService {
   }
 
   CreateSharedPost(post: any) {
-    return this.http.post<number>(this.baseUrl + 'playlist/CreateSharedPost', post);
+    return this.http.post<number>(this.baseUrl + 'playlist/CreateSharedPost', post).pipe(tap(() => this.sharedPostsChanged.next()));
   }
 
   DeletePost(id: number) {

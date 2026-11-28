@@ -22,8 +22,6 @@
     "@angular/material": "^22.0.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
-    "@auth0/angular-jwt": "^5.2.0",
-    "@microsoft/signalr": "^10.0.0",
     "run-script-os": "^1.1.6",
     "rxjs": "~7.8.0",
     "tslib": "^2.5.0",

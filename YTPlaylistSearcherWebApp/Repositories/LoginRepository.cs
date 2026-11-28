@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using System.Runtime.CompilerServices;
 using YTPlaylistSearcherWebApp.Data;
 using YTPlaylistSearcherWebApp.DTOs;
@@ -35,18 +35,18 @@ namespace YTPlaylistSearcherWebApp.Repositories
             return user;
         }
 
-        public Task UpdateRefreshToken(YTPSContext context, UserDTO userDTO)
+        public Task SaveSession(YTPSContext context, int userId, string sessionHash, DateTime expires)
         {
             var auth = context.Users
                 .Include(x => x.AuthenticationNavigation)
-                .Where(x => x.Id == userDTO.UserID)
+                .Where(x => x.Id == userId)
                 .Select(x => x.AuthenticationNavigation)
                 .FirstOrDefault();
 
             if (auth != null)
             {
-                auth.RefreshDate = userDTO.RefreshTokenExpiryTime;
-                auth.RefreshToken = userDTO.RefreshToken;
+                auth.RefreshDate = expires;
+                auth.RefreshToken = sessionHash;
             }
 
             return Task.CompletedTask;
@@ -57,6 +57,6 @@ namespace YTPlaylistSearcherWebApp.Repositories
     {
         Task<User> AddAccount(YTPSContext context, User user);
         Task<User> GetUserByUserNameThenEmail(YTPSContext context, LoginModel loginData);
-        Task UpdateRefreshToken(YTPSContext context, UserDTO userDTO);
+        Task SaveSession(YTPSContext context, int userId, string sessionHash, DateTime expires);
     }
 }

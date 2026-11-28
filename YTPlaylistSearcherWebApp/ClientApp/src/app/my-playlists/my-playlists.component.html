@@ -1,0 +1,89 @@
+<section class="manage">
+  <header>
+    <h1>My Playlists</h1>
+    <p>Manage playlists in your connected YouTube account.</p>
+  </header>
+  <p *ngIf="notice" role="status">{{ notice }}</p>
+  <div *ngIf="error" class="error" role="alert">
+    <p>{{ error }}</p>
+    <button *ngIf="connection?.connected && !playlists.length" mat-button type="button"
+            [disabled]="busy" (click)="reloadPlaylists()">Retry loading playlists</button>
+  </div>
+  <mat-progress-bar *ngIf="busy" mode="indeterminate" aria-label="Working"></mat-progress-bar>
+
+  @if (connection; as state) {
+    @if (state.enabled) {
+      <section class="panel controls" aria-label="Google account connections">
+        <button *ngIf="!state.linked" mat-button type="button" [disabled]="busy" (click)="connect('link')">Link Google sign-in</button>
+        <button mat-flat-button type="button" [disabled]="busy" (click)="connect('youtube')">{{ state.connected ? 'Reconnect YouTube' : 'Connect YouTube' }}</button>
+        <button *ngIf="state.connected" mat-button type="button" [disabled]="busy" (click)="disconnect()">Disconnect YouTube</button>
+      </section>
+
+      @if (state.connected) {
+        <div class="work">
+          <section class="panel" aria-label="Your YouTube playlists">
+            <div class="controls">
+              <h2>YouTube playlists</h2>
+              <button mat-flat-button type="button" [disabled]="busy" (click)="create()">New playlist</button>
+            </div>
+            <p *ngIf="!busy && !error && !playlists.length">No playlists found.</p>
+            <ul>
+              @for (playlist of playlists; track playlist.id) {
+                <li>
+                  <button class="playlist" type="button" [disabled]="busy" [class.selected]="selected?.id === playlist.id"
+                          [attr.aria-pressed]="selected?.id === playlist.id" (click)="edit(playlist)">
+                    <app-thumbnail-preview [urls]="playlist.snippet.thumbnails?.medium?.url ? [playlist.snippet.thumbnails!.medium!.url] : []"></app-thumbnail-preview>
+                    <span><strong>{{ playlist.snippet.title }}</strong><small>{{ playlist.status.privacyStatus }}</small></span>
+                  </button>
+                </li>
+              }
+            </ul>
+            <button *ngIf="playlistPage" mat-button type="button" [disabled]="busy" (click)="morePlaylists()">Load more playlists</button>
+          </section>
+
+          @if (draft; as form) {
+            <section class="panel editor" aria-label="Playlist editor">
+              <h2>{{ selected ? 'Edit playlist' : 'New playlist' }}</h2>
+              <form (ngSubmit)="save()">
+                <label>Title <input name="title" [(ngModel)]="form.title" required maxlength="150" [readonly]="busy"></label>
+                <label>Description <textarea name="description" [(ngModel)]="form.description" rows="3" maxlength="5000" [readonly]="busy"></textarea></label>
+                <label>Visibility
+                  <select name="privacy" [(ngModel)]="form.privacyStatus" [disabled]="busy">
+                    <option value="private">Private</option>
+                    <option value="unlisted">Unlisted</option>
+                    <option value="public">Public</option>
+                  </select>
+                </label>
+                <div class="controls">
+                  <button mat-flat-button type="submit" [disabled]="busy || !form.title.trim()">{{ selected ? 'Save changes' : 'Create playlist' }}</button>
+                  <button mat-button type="button" [disabled]="busy" (click)="cancelEdit()">Close editor</button>
+                </div>
+              </form>
+
+              @if (selected) {
+                <h3>Videos</h3>
+                <form (ngSubmit)="addVideo()">
+                  <label>YouTube video URL or ID <input name="video" [(ngModel)]="videoInput" [readonly]="busy"></label>
+                  <button mat-button type="submit" [disabled]="busy || !videoInput.trim()">Add video</button>
+                </form>
+                <ul>
+                  @for (item of items; track item.id) {
+                    <li class="item">
+                      <span>{{ item.snippet.title }}</span>
+                      <button mat-button type="button" [disabled]="busy" [attr.aria-label]="'Remove ' + item.snippet.title" (click)="remove(item)">Remove</button>
+                    </li>
+                  } @empty {
+                    <li *ngIf="!busy && !error">No videos in this playlist.</li>
+                  }
+                </ul>
+                <button *ngIf="itemPage" mat-button type="button" [disabled]="busy" (click)="moreItems()">Load more videos</button>
+              }
+            </section>
+          }
+        </div>
+      }
+    } @else {
+      <p>Google sign-in and YouTube management are currently unavailable.</p>
+    }
+  }
+</section>

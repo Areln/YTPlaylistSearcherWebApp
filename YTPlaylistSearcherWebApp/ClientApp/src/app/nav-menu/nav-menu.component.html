@@ -8,7 +8,9 @@
       <a routerLink="/search" routerLinkActive="active" ariaCurrentWhenActive="page">Search</a>
       <a routerLink="/discover" routerLinkActive="active" ariaCurrentWhenActive="page">Discover</a>
       <a routerLink="/shared" routerLinkActive="active" ariaCurrentWhenActive="page">Shared</a>
-      <button type="button" (click)="logout()">Log out</button>
+      <a routerLink="/my-playlists" routerLinkActive="active" ariaCurrentWhenActive="page">My Playlists</a>
+      <button type="button" (click)="logout()" [disabled]="signingOut">Log out</button>
+      <span *ngIf="logoutError" role="alert">{{ logoutError }}</span>
     </div>
   </nav>
 </header>

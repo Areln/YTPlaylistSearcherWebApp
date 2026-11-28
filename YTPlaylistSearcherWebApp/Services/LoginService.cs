@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+using Microsoft.AspNetCore.Identity;
+using System.Security.Cryptography;
 using System.Text;
 using YTPlaylistSearcherWebApp.Controllers;
 using YTPlaylistSearcherWebApp.Data;
@@ -11,53 +12,42 @@ namespace YTPlaylistSearcherWebApp.Services
     public class LoginService : ILoginService
     {
         private readonly ILoginRepository _loginRepository;
+        private readonly IPasswordHasher<User> _passwordHasher;
 
-        public LoginService(ILoginRepository loginRepository)
+        public LoginService(ILoginRepository loginRepository, IPasswordHasher<User> passwordHasher)
         {
             _loginRepository = loginRepository;
+            _passwordHasher = passwordHasher;
         }
 
-        private string HashPassword(string password, string salt)
+        private static bool VerifyLegacyPassword(string password, Userauthentication auth)
         {
-            // Combine the password and salt
-            string saltedPassword = password + salt;
-
-            // Create a SHA-256 hash algorithm instance
-            using (SHA256 sha256 = SHA256.Create())
-            {
-                // Compute the hash value from the salted password
-                byte[] hashBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(saltedPassword));
-
-                // Convert the byte array to a hexadecimal string
-                StringBuilder stringBuilder = new StringBuilder();
-                for (int i = 0; i < hashBytes.Length; i++)
-                {
-                    stringBuilder.Append(hashBytes[i].ToString("x2"));
-                }
-
-                return stringBuilder.ToString();
-            }
-        }
-
-        private string GenerateSalt(int length)
-        {
-            // Generate a random salt of the specified length
-            return BitConverter.ToString(RandomNumberGenerator.GetBytes(length)).Replace("-", "").ToLower();
+            var digest = SHA256.HashData(Encoding.UTF8.GetBytes(password + auth.PasswordSalt));
+            var expected = Encoding.UTF8.GetBytes(Convert.ToHexString(digest).ToLowerInvariant());
+            return CryptographicOperations.FixedTimeEquals(expected, Encoding.UTF8.GetBytes(auth.Password));
         }
 
         public async Task<UserDTO> AttemptLogin(YTPSContext context, LoginModel loginData)
         {
             var user = await _loginRepository.GetUserByUserNameThenEmail(context, loginData);
 
-            if (user == null)
+            if (user == null || user.AccountStatusNavigation.StatusName != "Active")
             {
                 return null;
             }
 
-            //password check
-            if (user.AuthenticationNavigation.Password == HashPassword(loginData.Password, user.AuthenticationNavigation.PasswordSalt))
+            var auth = user.AuthenticationNavigation;
+            var legacy = !string.IsNullOrEmpty(auth.PasswordSalt);
+            var result = legacy
+                ? (VerifyLegacyPassword(loginData.Password, auth) ? PasswordVerificationResult.SuccessRehashNeeded : PasswordVerificationResult.Failed)
+                : _passwordHasher.VerifyHashedPassword(user, auth.Password, loginData.Password);
+            if (result != PasswordVerificationResult.Failed)
             {
-                // TODO: set last login??
+                if (result == PasswordVerificationResult.SuccessRehashNeeded)
+                {
+                    auth.Password = _passwordHasher.HashPassword(user, loginData.Password);
+                    auth.PasswordSalt = string.Empty;
+                }
                 var userDto = new UserDTO
                 {
                     UserID = user.Id,
@@ -72,21 +62,17 @@ namespace YTPlaylistSearcherWebApp.Services
             return null;
         }
 
-        public async Task UpdateRefreshToken(YTPSContext context, UserDTO userDTO)
+        public async Task SaveSession(YTPSContext context, int userId, string sessionHash, DateTime expires)
         {
-            await _loginRepository.UpdateRefreshToken(context, userDTO);
+            await _loginRepository.SaveSession(context, userId, sessionHash, expires);
             await context.SaveChangesAsync();
         }
 
         public async Task<UserDTO> SubmitRegistration(YTPSContext context, LoginModel loginData)
         {
             var user = await _loginRepository.GetUserByUserNameThenEmail(context, loginData);
-            if (user == null) 
+            if (user == null)
             {
-
-                // Hashpassword first
-                var salt = GenerateSalt(16);
-                var hashedP = HashPassword(loginData.Password, salt);
 
                 user = new User
                 {
@@ -96,11 +82,11 @@ namespace YTPlaylistSearcherWebApp.Services
                     RoleNavigation = context.Roles.Where(x => x.RoleName == "Standard").First(),
                     AuthenticationNavigation = new Userauthentication
                     {
-                        Password = hashedP,
-                        PasswordSalt = salt,
+                        PasswordSalt = string.Empty,
                     }
                 };
 
+                user.AuthenticationNavigation.Password = _passwordHasher.HashPassword(user, loginData.Password);
                 user = await _loginRepository.AddAccount(context, user);
                 await context.SaveChangesAsync();
 
@@ -110,7 +96,7 @@ namespace YTPlaylistSearcherWebApp.Services
                     UserName = user.UserName,
                     ProfilePicture = user.ProfilePicture,
                     Role = user.RoleNavigation.RoleName,
-                }; ;
+                };
             }
 
             return null;
@@ -121,7 +107,7 @@ namespace YTPlaylistSearcherWebApp.Services
     {
         Task<UserDTO> AttemptLogin(YTPSContext context, LoginModel loginData);
         Task<UserDTO> SubmitRegistration(YTPSContext context, LoginModel loginData);
-        Task UpdateRefreshToken(YTPSContext context, UserDTO userDTO);
+        Task SaveSession(YTPSContext context, int userId, string sessionHash, DateTime expires);
     }
 
     public class LoginModel
@@ -130,12 +116,5 @@ namespace YTPlaylistSearcherWebApp.Services
         public string? UserName { get; set; }
         public string? Email { get; set; }
         public string? Password { get; set; }
-        public string? RefreshToken { get; set; }
-        public DateTime RefreshTokenExpiryTime { get; set; }
-    }
-    public class AuthenticatedResponse
-    {
-        public string? Token { get; set; }
-        public string RefreshToken { get; internal set; }
     }
 }

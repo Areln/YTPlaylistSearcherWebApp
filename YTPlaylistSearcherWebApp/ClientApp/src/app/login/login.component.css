@@ -13,6 +13,7 @@ h1 {
 }
 
 p { color: var(--muted); margin: 0 0 24px; }
+.google-signin { width: 100%; min-height: 48px; margin-bottom: 14px; }
 
 mat-expansion-panel {
   border: 1px solid var(--line);

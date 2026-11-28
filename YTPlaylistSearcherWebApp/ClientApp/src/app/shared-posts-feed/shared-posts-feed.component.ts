@@ -1,9 +1,8 @@
+import { EMPTY, catchError, exhaustMap, merge, timer } from 'rxjs';
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { JwtHelperService } from '@auth0/angular-jwt';
 import { SharedPostDTO } from '../DTOs/SharedPostDTO';
 import { PlaylistService } from '../services/PlaylistService';
-import { SignalrService } from '../services/signalr.service';
 
 interface FeedPost extends SharedPostDTO {
   previewThumbnails: string[];
@@ -23,34 +22,22 @@ export class SharedPostsFeedComponent {
   errorMessage = '';
   sharedPosts: FeedPost[] = [];
 
-  constructor(
-    private playlistService: PlaylistService,
-    postHub: SignalrService,
-    jwtHelper: JwtHelperService
-  ) {
-    playlistService.GetSharedPosts().pipe(takeUntilDestroyed()).subscribe({
-      next: posts => {
-        this.sharedPosts = posts.map(post => this.toFeedPost(post));
-        this.isLoading = false;
-      },
-      error: () => {
-        this.isLoading = false;
-        this.errorMessage = 'Could not load shared playlists and videos.';
-      }
+  constructor(private playlistService: PlaylistService) {
+    merge(timer(0, 15000), playlistService.sharedPostsChanged).pipe(
+      exhaustMap(() => playlistService.GetSharedPosts().pipe(
+        catchError(() => {
+          this.isLoading = false;
+          this.errorMessage = 'Could not load shared playlists and videos.';
+          return EMPTY;
+        })
+      )),
+      takeUntilDestroyed()
+    ).subscribe(posts => {
+      this.sharedPosts = posts.map(post => this.toFeedPost(post));
+      this.isLoading = false;
+      this.errorMessage = '';
     });
-
-    postHub.newPost.pipe(takeUntilDestroyed()).subscribe(post => {
-      const claims = jwtHelper.decodeToken();
-      const userName = claims?.['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] ?? claims?.unique_name;
-      this.sharedPosts = [
-        this.toFeedPost({ ...post, isOwned: post.userName === userName }),
-        ...this.sharedPosts.filter(item => item.postID !== post.postID)
-      ];
-    });
-
-    postHub.deletePost.pipe(takeUntilDestroyed()).subscribe(id => this.removePost(id));
   }
-
   private toFeedPost(post: SharedPostDTO): FeedPost {
     return {
       ...post,

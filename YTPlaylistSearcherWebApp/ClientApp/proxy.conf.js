@@ -8,23 +8,15 @@ const PROXY_CONFIG = [
     context: [
       "/playlist/**",
       "/login/**",
-      "/debug/**",
-      "/token/**"
+      "/google/**",
+      "/youtube/**",
+      "/debug/**"
    ],
     target: target,
     secure: false,
     headers: {
       Connection: 'Keep-Alive'
     }
-  },
-  {
-    context: [
-      "/posts",
-      "/posts/**"
-    ],
-    target: target,
-    secure: false,
-    ws: true
   }
 ]
 

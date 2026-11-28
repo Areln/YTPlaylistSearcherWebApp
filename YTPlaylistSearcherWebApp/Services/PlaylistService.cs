@@ -1,13 +1,10 @@
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
-using Newtonsoft.Json;
 using System.Linq;
 using YTPlaylistSearcherWebApp.Data;
 using YTPlaylistSearcherWebApp.DTOs;
 using YTPlaylistSearcherWebApp.Mappers;
 using YTPlaylistSearcherWebApp.Models;
 using YTPlaylistSearcherWebApp.Repositories;
-using static YTPlaylistSearcherWebApp.Services.ShareFeedHub;
 
 namespace YTPlaylistSearcherWebApp.Services
 {
@@ -192,7 +189,7 @@ namespace YTPlaylistSearcherWebApp.Services
             return dto;
         }
 
-        public async Task<int> CreateSharedPost(YTPSContext context, CreateSharedPostModel sharedPostModel, IHubContext<ShareFeedHub> _shareFeedHub)
+        public async Task<int> CreateSharedPost(YTPSContext context, CreateSharedPostModel sharedPostModel)
         {
             string thumbnails = string.Empty;
 
@@ -214,9 +211,6 @@ namespace YTPlaylistSearcherWebApp.Services
 
             await _playlistRepository.AddSharedPost(context, newPost);
             await context.SaveChangesAsync();
-            var dto = PlaylistMapper.MapToDTO(newPost);
-            dto.isOwned = true;
-            await _shareFeedHub.Clients.All.SendAsync(WebSocketActions.NEW_POST, JsonConvert.SerializeObject(dto));
 
             return newPost.Id;
         }
@@ -230,7 +224,7 @@ namespace YTPlaylistSearcherWebApp.Services
             return temp;
         }
 
-        public async Task<bool> DeletePost(YTPSContext context, IHubContext<ShareFeedHub> _shareFeedHub, int id, string username)
+        public async Task<bool> DeletePost(YTPSContext context, int id, string username)
         {
             var post = await _playlistRepository.GetPost(context, id);
 
@@ -238,8 +232,6 @@ namespace YTPlaylistSearcherWebApp.Services
             {
                 context.Sharedposts.Remove(post);
                 await context.SaveChangesAsync();
-
-                await _shareFeedHub.Clients.All.SendAsync(WebSocketActions.DELETE_POST, id);
 
                 return true;
             }
@@ -303,8 +295,8 @@ namespace YTPlaylistSearcherWebApp.Services
         Task<PlaylistDTO> RefreshPlaylist(YTPSContext context, string playlistID);
         Task<IEnumerable<PlaylistDTO>> GetPlaylists(YTPSContext _context);
         Task<IEnumerable<SharedPostDTO>> GetSharedPosts(YTPSContext _context, string username);
-        Task<int> CreateSharedPost(YTPSContext context, CreateSharedPostModel sharedPostModel, IHubContext<ShareFeedHub> _shareFeedHub);
-        Task<bool> DeletePost(YTPSContext context, IHubContext<ShareFeedHub> _shareFeedHub, int id, string username);
+        Task<int> CreateSharedPost(YTPSContext context, CreateSharedPostModel sharedPostModel);
+        Task<bool> DeletePost(YTPSContext context, int id, string username);
         Task<IEnumerable<VideoDTO>> SearchVideos(YTPSContext context, AdvancedSearchRequestDTO searchRequest);
         Task<IEnumerable<VideoCommentDTO>> GetVideoComments(YTPSContext context, int videoID, string value);
         Task CreateComment(YTPSContext context, VideoCommentDTO newComment);

@@ -1,76 +1,49 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Inject, Injectable } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot } from '@angular/router';
-import { JwtHelperService } from '@auth0/angular-jwt';
-import { AuthenticatedResponse } from './login/login.component';
-@Injectable({
-  providedIn: 'root'
-})
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Inject, Injectable, signal } from '@angular/core';
+import { CanActivate, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+
+export interface BrowserSession {
+  userName: string;
+}
+
+@Injectable({ providedIn: 'root' })
 export class AuthGuard implements CanActivate {
-  constructor(private router: Router, private jwtHelper: JwtHelperService, private http: HttpClient, @Inject('BASE_URL') private baseUrl: string) { }
+  private readonly currentSession = signal<BrowserSession | null>(null);
+  readonly session = this.currentSession.asReadonly();
 
-  public onLogin(response: AuthenticatedResponse) {
-    const token = response.token;
-    const refreshToken = response.refreshToken;
-    localStorage.setItem("jwt", token);
-    localStorage.setItem("refreshToken", refreshToken);
+  constructor(private router: Router, private http: HttpClient, @Inject('BASE_URL') private baseUrl: string) {
+    localStorage.removeItem('jwt');
+    localStorage.removeItem('refreshToken');
   }
 
-  getToken(): string | null {
-    return localStorage.getItem("jwt");
+  onLogin(response: BrowserSession) {
+    this.currentSession.set(response);
   }
 
-  async canActivate(route: ActivatedRouteSnapshot, state: RouterStateSnapshot) {
-    const token = localStorage.getItem("jwt");
-    if (token && !this.jwtHelper.isTokenExpired(token)) {
+  async canActivate() {
+    try {
+      const session = await firstValueFrom(this.http.get<BrowserSession>(this.baseUrl + 'login/session'));
+      this.onLogin(session);
       return true;
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 401) this.currentSession.set(null);
+      return this.router.createUrlTree(['/loggedout']);
     }
-    const isRefreshSuccess = await this.tryRefreshingTokens(token);
-    if (!isRefreshSuccess) {
-      this.router.navigate(["/loggedout"]);
-    }
-
-    return isRefreshSuccess;
   }
 
-  public async tryRefreshingTokens(token: any): Promise<boolean> {
-    const refreshToken: any = localStorage.getItem("refreshToken");
-    if (!token || !refreshToken) {
+  async signOut(): Promise<boolean> {
+    try {
+      await firstValueFrom(this.http.post(this.baseUrl + 'login/logout', {}));
+      this.currentSession.set(null);
+      return true;
+    } catch {
       return false;
     }
+  }
 
-    const credentials = JSON.stringify({ accessToken: token, refreshToken: refreshToken });
-    let isRefreshSuccess: boolean;
-
-    try {
-      const refreshRes = await new Promise<AuthenticatedResponse | null>((resolve, reject) => {
-        this.http.post<AuthenticatedResponse>(this.baseUrl + "token/refresh", { accessToken: token, refreshToken: refreshToken }, {
-          headers: new HttpHeaders({
-            "Content-Type": "application/json"
-          })
-        }).subscribe({
-          next: (res: AuthenticatedResponse) => {
-            resolve(res);
-          },
-          error: (_) => {
-            isRefreshSuccess = false;
-            localStorage.removeItem("jwt")
-            console.log(_);
-            resolve(null);
-          }
-        });
-      });
-
-      if (refreshRes != null) {
-        this.onLogin(refreshRes);
-        isRefreshSuccess = true;
-      } else {
-        isRefreshSuccess = false;
-      }
-    } catch (e) {
-      isRefreshSuccess = false;
-    }
-
-    return isRefreshSuccess;
+  expireSession() {
+    this.currentSession.set(null);
+    void this.router.navigate(['/loggedout']);
   }
 }

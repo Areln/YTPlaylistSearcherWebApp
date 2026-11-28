@@ -2,6 +2,9 @@
   <h1>Search a YouTube playlist</h1>
   <p>Sign in to find and share videos from playlists.</p>
 
+  <button *ngIf="googleAvailable" class="google-signin" mat-stroked-button type="button"
+          [disabled]="isLoading" (click)="signInWithGoogle()">Continue with Google</button>
+
   <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Submitting account form"></mat-progress-bar>
   <p *ngIf="errorMessage" role="alert" class="error">{{ errorMessage }}</p>
 

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { JwtHelperService } from '@auth0/angular-jwt';
+import { AuthGuard } from './AuthGuard';
 
 @Component({
   standalone: false,
@@ -10,17 +10,9 @@ import { JwtHelperService } from '@auth0/angular-jwt';
 export class AppComponent {
   title = 'app';
 
-  constructor(private jwtHelper: JwtHelperService) { }
+  constructor(private auth: AuthGuard) {}
 
   isLoggedIn() {
-    const token = localStorage.getItem("jwt");
-    if (token) {
-      return true;
-    } else {
-      return false;
-    }
+    return this.auth.session() !== null;
   }
 }
-
-// need an intereceptor to refresh token without triggering the routeguard
-// google api oauth

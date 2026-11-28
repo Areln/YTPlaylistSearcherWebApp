@@ -1,55 +1,75 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Azure.Monitor.OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
+using YTPlaylistSearcherWebApp.Models;
+using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using System.Text;
 using YTPlaylistSearcherWebApp.Data;
 using YTPlaylistSearcherWebApp.Repositories;
 using YTPlaylistSearcherWebApp.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-//builder.Services.AddControllersWithViews();
-builder.Services.AddAuthentication(opt => {
-    opt.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    opt.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = "https://localhost:7298",
-            ValidAudience = "https://localhost:7298",
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration.GetValue<string>("Secret"))) // TODO: change this
-        };
-    });
-
-builder.Services.AddCors(options =>
+var insightsConnection = builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"];
+var exportGoogleDiagnostics = builder.Configuration.GetValue<bool>("Telemetry:ExportGoogleDiagnostics");
+if (exportGoogleDiagnostics && !string.IsNullOrWhiteSpace(insightsConnection))
 {
-    options.AddPolicy("CorsPolicy", builder => builder
-        .WithOrigins("http://localhost:44422", "https://localhost:44422", "http://localhost:7298", "https://localhost:7298").AllowAnyMethod().AllowAnyHeader().AllowCredentials()
-        .WithOrigins("https://ytplaylistsearcherwebapp.azurewebsites.net").AllowAnyMethod().AllowAnyHeader().AllowCredentials()
-);
-});
+    builder.Logging.AddFilter<OpenTelemetryLoggerProvider>((category, level) =>
+        level >= LogLevel.Warning &&
+        category is "YTPlaylistSearcherWebApp.Controllers.GoogleController" or "YTPlaylistSearcherWebApp.Controllers.YouTubeController");
+    builder.Logging.AddOpenTelemetry(logging =>
+    {
+        logging.IncludeFormattedMessage = true;
+        logging.AddAzureMonitorLogExporter(options =>
+        {
+            options.ConnectionString = insightsConnection;
+            // This app exports diagnostic logs without a tracing provider.
+            options.EnableTraceBasedLogsSampler = false;
+        });
+    });
+}
 
-builder.Services.AddSignalR();
+builder.Services.AddAuthentication(BrowserSession.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, BrowserSession>(BrowserSession.SchemeName, _ => { });
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("credentials", context => RateLimitPartition.GetSlidingWindowLimiter(
+        context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",
+        _ => new SlidingWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            SegmentsPerWindow = 6,
+            QueueLimit = 0
+        }));
+});
 
 builder.Services.AddControllers();
 
 builder.Services.AddHttpClient();
+builder.Services.AddDataProtection();
+builder.Services.AddScoped<BrowserSessionIssuer>();
+builder.Services.AddHttpClient<GoogleOAuth>();
 builder.Services.AddTransient<IPlaylistService, PlaylistService>();
 builder.Services.AddTransient<IPlaylistRepository, PlaylistRepository>();
 builder.Services.AddTransient<ILoginService, LoginService>();
 builder.Services.AddTransient<ILoginRepository, LoginRepository>();
-builder.Services.AddTransient<ITokenService, TokenService>();
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
 builder.Services.AddDbContext<YTPSContext>(options => options.UseMySQL(builder.Configuration.GetValue<string>("ConnectionStringYTPS")));
 
 var app = builder.Build();
+
+if (exportGoogleDiagnostics)
+{
+    if (string.IsNullOrWhiteSpace(insightsConnection))
+        app.Logger.LogWarning("Google and YouTube diagnostics export is enabled but the Application Insights connection string is missing.");
+    else
+        app.Logger.LogInformation("Application Insights exporter configured for Google and YouTube warnings.");
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -61,11 +81,35 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
-app.UseCors("CorsPolicy");
+app.Use(async (context, next) =>
+{
+    if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) &&
+        context.GetEndpoint() is not null)
+    {
+        var origin = context.Request.Headers.Origin.ToString();
+        var expectedOrigin = $"{context.Request.Scheme}://{context.Request.Host}";
+        var trustedOrigin = origin.Length == 0 || string.Equals(origin, expectedOrigin, StringComparison.OrdinalIgnoreCase) ||
+            (app.Environment.IsDevelopment() && origin == "https://localhost:44422");
+        if (!trustedOrigin || context.Request.Headers["X-YTPS-Request"] != "1")
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+    }
+
+    await next();
+});
+app.UseRateLimiter();
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    if (context.User.Identity?.IsAuthenticated == true)
+        context.Response.Headers.CacheControl = "no-store";
+
+    await next();
+});
 app.UseAuthorization();
 
-app.MapHub<ShareFeedHub>("/posts");
 
 app.MapControllerRoute(
     name: "default",
@@ -77,7 +121,7 @@ if (app.Environment.IsDevelopment())
         string.Join("\n", endpointSources.SelectMany(source => source.Endpoints)));
 }
 
-foreach (var route in new[] { "/", "/search/{id?}", "/discover", "/shared", "/profile/{username}", "/loggedout" })
+foreach (var route in new[] { "/", "/search/{id?}", "/discover", "/shared", "/profile/{username}", "/loggedout", "/my-playlists" })
 {
     app.MapFallbackToFile(route, "index.html");
 }

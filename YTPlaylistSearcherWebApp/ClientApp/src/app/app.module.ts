@@ -11,7 +11,7 @@ import { ScrollToTopComponent } from './scroll-to-top/scroll-to-top.component';
 import { PlaylistSearchComponent } from './playlist-search/playlist-search.component';
 import { PlaylistsViewComponent } from './playlists-view/playlists-view.component';
 import { LoginComponent } from './login/login.component';
-import { JwtModule } from "@auth0/angular-jwt";
+import { MyPlaylistsComponent } from './my-playlists/my-playlists.component';
 import { HomeComponent } from './home/home.component';
 import { AuthGuard } from './AuthGuard';
 import { SharedPostsFeedComponent } from './shared-posts-feed/shared-posts-feed.component';
@@ -21,12 +21,8 @@ import { DiscoverSearchComponent } from './discover-search/discover-search.compo
 import { DiscoverSearchDetailsComponent } from './discover-search/discover-search-details/discover-search-details.component';
 import { SafePipe } from './safe.pipe';
 import { CommentSectionComponent } from './shared/comment-section/comment-section.component';
-import { TokenInterceptor } from '../TokenInterceptor';
+import { SessionRequestInterceptor } from '../SessionRequestInterceptor';
 import { ProfileComponent } from './profile/profile.component';
-
-export function tokenGetter() {
-  return localStorage.getItem("jwt");
-}
 
 @NgModule({
   declarations: [
@@ -37,6 +33,7 @@ export function tokenGetter() {
     ScrollToTopComponent,
     PlaylistsViewComponent,
     LoginComponent,
+    MyPlaylistsComponent,
     SharedPostsFeedComponent,
     MyProfileComponent,
     MyPostsComponent,
@@ -49,15 +46,9 @@ export function tokenGetter() {
   imports: [
     BrowserModule,
     HttpClientModule,
-    JwtModule.forRoot({
-      config: {
-        tokenGetter: tokenGetter,
-        allowedDomains: ["localhost:7298"],
-        disallowedRoutes: []
-      }
-    }),
     RouterModule.forRoot([
       { path: 'loggedout', component: LoginComponent },
+      { path: 'my-playlists', component: MyPlaylistsComponent, canActivate: [AuthGuard] },
       { path: 'search/:id', component: PlaylistSearchComponent, pathMatch: 'full', canActivate: [AuthGuard] },
       { path: 'profile/:username', component: ProfileComponent, pathMatch: 'full', canActivate: [AuthGuard] },
       { path: 'search', component: PlaylistSearchComponent, pathMatch: 'full', canActivate: [AuthGuard] },
@@ -73,7 +64,7 @@ export function tokenGetter() {
     AuthGuard,
     {
       provide: HTTP_INTERCEPTORS,
-      useClass: TokenInterceptor,
+      useClass: SessionRequestInterceptor,
       multi: true
     }
   ],

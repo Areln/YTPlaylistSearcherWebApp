@@ -81,7 +81,7 @@
 a:focus-visible, button:focus-visible { outline-color: #d6c5ff; }
 
 @media (max-width: 560px) {
-  .nav-links { width: 100%; }
+  .nav-links { width: 100%; flex-wrap: wrap; }
   .nav-links a { padding-inline: 9px; }
   .nav-links button { margin-inline-start: auto; }
 }
