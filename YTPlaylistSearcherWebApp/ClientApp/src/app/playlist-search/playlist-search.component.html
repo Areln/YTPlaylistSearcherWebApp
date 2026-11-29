@@ -21,6 +21,7 @@
       <app-playlists-view (selectedPlaylist)="PlaylistSelected($event)" (sharedPlaylists)="SharePlaylist($event)"></app-playlists-view>
     </ng-container>
 
+    <p *ngIf="refreshWarning" role="status">{{ refreshWarning }}</p>
     <ng-container *ngIf="playlist as selected">
       <div class="playlist-header panel">
         <div>
@@ -44,7 +45,7 @@
       </form>
 
       <p class="result-count" aria-live="polite">{{ videosToDisplay.length }} {{ videosToDisplay.length === 1 ? 'video' : 'videos' }}</p>
-      <p *ngIf="!videosToDisplay.length">No videos found.</p>
+      <p *ngIf="!videosToDisplay.length">{{ selected.videos.length ? "No videos match your search." : "This playlist has no searchable videos." }}</p>
 
       <article *ngFor="let video of pagedVideos" class="video panel">
         <a class="video-link" [href]="'https://www.youtube.com/watch?v=' + video.videoID" target="_blank" rel="noopener noreferrer">

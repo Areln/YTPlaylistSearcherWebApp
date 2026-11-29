@@ -12,161 +12,119 @@ namespace YTPlaylistSearcherWebApp.Services
     {
         private readonly IConfiguration _configuration;
         private readonly IPlaylistRepository _playlistRepository;
+        private readonly PublicPlaylistReader _reader;
 
-        public PlaylistService(IPlaylistRepository playlistRepository, IConfiguration configuration)
+        public PlaylistService(IPlaylistRepository playlistRepository, IConfiguration configuration, PublicPlaylistReader reader)
         {
             _playlistRepository = playlistRepository;
             _configuration = configuration;
+            _reader = reader;
         }
 
-        public async Task<PlaylistDTO> GetPlaylistFromYT(string playlistID)
+        public async Task<PlaylistLoadResult> LoadPlaylist(YTPSContext context, string playlistId,
+            PlaylistLoadMode mode, CancellationToken ct)
         {
-            var listResult = await _playlistRepository.GetPlaylistFromYT(playlistID);
-            var detailsResult = PlaylistMapper.MapToDTO(await _playlistRepository.GetPlaylistDetailsFromYT(playlistID));
+            if (!PublicPlaylistReader.ValidIdentifier(playlistId))
+                return new(null, new(PlaylistRetrievalOutcome.InvalidIdentifier, [], null, 0));
 
-            return new PlaylistDTO
+            if (mode == PlaylistLoadMode.Direct)
             {
-                PlaylistTitle = detailsResult.Title,
-                PlaylistID = playlistID,
-                ChannelOwner = detailsResult.ChannelTitle,
-                Videos = listResult.items.Where(x => x.snippet.title.ToLower() != "private video"
-                                                  && x.snippet.title.ToLower() != "deleted video")
-                                                  .Select(x => new VideoDTO
-                                                  {
-                                                      VideoID = x.contentDetails.videoId,
-                                                      Title = x.snippet.title,
-                                                      ChannelTitle = x.snippet.videoOwnerChannelTitle,
-                                                      //Description = x.snippet.description,
-                                                      Thumbnail = x.snippet.thumbnails?.high?.url,
-                                                      AddedToPlaylistDate = x.snippet.publishedAt
-                                                  }),
-            };
-        }
-
-        public async Task<PlaylistDTO> GetPlaylist(YTPSContext context, string playlistID)
-        {
-            // Check if the playlist id exists in the DB
-            var dbPlaylist = await _playlistRepository.GetPlaylist(context, playlistID);
-            var returnPlaylist = new PlaylistDTO();
-
-            // If no result
-            if (dbPlaylist == null)
-            {
-                // Get the playlist from youtube (PlaylistDTO)
-                returnPlaylist = await GetPlaylistFromYT(playlistID);
-                // DTO to models. I dont remember if there is a reason for mapping YT models to DTOs first,
-                // may want to change it to be YT models -> DB models or it doesnt matter
-                dbPlaylist = PlaylistMapper.MapToModel(returnPlaylist);
-
-                // we want to re-use existing video records so check for them here
-                // one big query instead of many 
-                var videoIDs = dbPlaylist.Playlistvideos.Select(x => x.Video.VideoId).ToList();
-
-                var existingVideos = await context.Videos.Where(x => videoIDs.Contains(x.VideoId)).ToListAsync();
-
-                for (int i = 0; i < dbPlaylist.Playlistvideos.Count(); i++)
-                {
-                    var existingVideo = existingVideos.FirstOrDefault(x => x.VideoId == dbPlaylist.Playlistvideos.ToList()[i].Video.VideoId);
-
-                    if (existingVideo != null)
-                        dbPlaylist.Playlistvideos.ElementAt(i).Video = existingVideo;
-                }
-
-                // Add playlist to DB
-                await _playlistRepository.AddPlaylist(context, dbPlaylist);
-                await context.SaveChangesAsync();
-            }
-            else // else check if we should refresh the playlist or just map to DTO and return.
-            {
-                var timeToRefreshInMinutes = _configuration.GetValue<int>("PlaylistRefreshTimeInMinutes");
-                if (dbPlaylist.UpdatedDate.AddMinutes(timeToRefreshInMinutes) < DateTime.UtcNow)
-                {
-                    returnPlaylist = await RefreshPlaylist(context, playlistID);
-                }
-                else
-                {
-                    returnPlaylist = PlaylistMapper.MapToDTO(dbPlaylist);
-                }
+                var direct = await _reader.Read(playlistId, ct);
+                return new(direct.IsComplete ? FromYouTube(direct) : null, direct);
             }
 
-            return returnPlaylist;
-        }
+            var cached = await _playlistRepository.GetPlaylist(context, playlistId, ct);
+            if (mode == PlaylistLoadMode.Refresh && cached is null)
+                return new(null, new(PlaylistRetrievalOutcome.Inaccessible, [], null, 0));
 
-        public async Task<PlaylistDTO> GetPlaylistSorted(YTPSContext context, string playlistID, SearchChipBagDTO bag)
-        {
-            var dbPlaylist = await GetPlaylist(context, playlistID);
-            var sorted = dbPlaylist.Videos;
-            dbPlaylist.Videos = sorted.OrderByDescending(x => x.AddedToPlaylistDate);
-            return dbPlaylist;
-        }
+            if (mode == PlaylistLoadMode.Cached && cached is not null &&
+                cached.UpdatedDate.AddMinutes(_configuration.GetValue<int>("PlaylistRefreshTimeInMinutes")) >= DateTime.UtcNow)
+                return new(ToSearchDto(cached), null);
 
-        public async Task<PlaylistDetailsDTO> GetPlaylistDetails(string playlistID)
-        {
-            var details = await _playlistRepository.GetPlaylistDetailsFromYT(playlistID);
-
-            return PlaylistMapper.MapToDTO(details);
-        }
-
-        public async Task<PlaylistDTO> RefreshPlaylist(YTPSContext context, string playlistID)
-        {
-            var dbPlaylist = await _playlistRepository.GetPlaylist(context, playlistID);
-
-            if (dbPlaylist == null)
+            var result = await _reader.Read(playlistId, ct);
+            if (!result.IsComplete)
             {
-                return null;
+                var fallback = mode == PlaylistLoadMode.Cached && cached is not null &&
+                    result.Outcome != PlaylistRetrievalOutcome.Cancelled ? ToSearchDto(cached) : null;
+                return new(fallback, result, CachePreserved: cached is not null);
             }
 
-            // get YTPlaylist
-            var ytPlaylist = await GetPlaylistFromYT(playlistID);
-            var ytModelPlaylist = PlaylistMapper.MapToModel(ytPlaylist);
+            ct.ThrowIfCancellationRequested();
+            var source = FromYouTube(result);
+            var playlist = cached ?? new Playlist { PlaylistId = playlistId };
+            await Reconcile(context, playlist, source, ct);
+            if (cached is null) context.Playlists.Add(playlist);
 
-            // find differences between what youtube gives us and what we already have
-            var vidsToRemove = dbPlaylist.Playlistvideos
-                .Where(x => ytModelPlaylist.Playlistvideos
-                    .Where(z => z.Video.VideoId == x.Video.VideoId)
-                    .Any() == false)
-                .ToList();
+            // All membership, metadata and timestamp changes commit together in one EF save.
+            await context.SaveChangesAsync(ct);
+            return new(ToSearchDto(playlist), result);
+        }
 
-            var newVids = ytModelPlaylist.Playlistvideos
-                .Where(x => dbPlaylist.Playlistvideos
-                    .Where(z => z.Video.VideoId == x.Video.VideoId)
-                    .Any() == false)
-                .ToList();
-
-            // re-use existing video records
-            if (newVids.Count > 0)
-            {
-                var videoIDs = newVids.Select(x => x.Video.VideoId).ToList();
-
-                var existingVideos = await context.Videos.Where(x => videoIDs.Contains(x.VideoId)).ToListAsync();
-
-                foreach (var item in newVids)
+        private static PlaylistDTO FromYouTube(PublicPlaylistResult result) => new()
+        {
+            PlaylistID = result.Details.id,
+            PlaylistTitle = result.Details.snippet.title,
+            ChannelOwner = result.Details.snippet.channelTitle,
+            Videos = result.Items
+                .Where(item => !string.Equals(item.snippet.title, "private video", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(item.snippet.title, "deleted video", StringComparison.OrdinalIgnoreCase))
+                .Select(item => new VideoDTO
                 {
-                    var evid = existingVideos.FirstOrDefault(x => x.VideoId == item.Video.VideoId);
+                    VideoID = item.contentDetails.videoId,
+                    Title = item.snippet.title,
+                    ChannelTitle = item.snippet.videoOwnerChannelTitle,
+                    Thumbnail = item.snippet.thumbnails?.high?.url,
+                    AddedToPlaylistDate = item.snippet.publishedAt
+                }).ToList()
+        };
 
-                    dbPlaylist.Playlistvideos.Add(new Playlistvideo
+        private static PlaylistDTO ToSearchDto(Playlist playlist)
+        {
+            var dto = PlaylistMapper.MapToDTO(playlist);
+            dto.Videos = dto.Videos.OrderByDescending(video => video.AddedToPlaylistDate).ToList();
+            return dto;
+        }
+
+        private static async Task Reconcile(YTPSContext context, Playlist playlist, PlaylistDTO source, CancellationToken ct)
+        {
+            // The current join key represents one membership per video ID.
+            var incoming = source.Videos.DistinctBy(item => item.VideoID)
+                .ToDictionary(item => item.VideoID, StringComparer.Ordinal);
+            var removed = playlist.Playlistvideos.Where(link => !incoming.ContainsKey(link.Video.VideoId)).ToList();
+            foreach (var link in removed)
+            {
+                context.Playlistvideos.Remove(link);
+                playlist.Playlistvideos.Remove(link);
+            }
+
+            foreach (var link in playlist.Playlistvideos)
+            {
+                if (incoming.Remove(link.Video.VideoId, out var item)) link.AddedDate = item.AddedToPlaylistDate;
+            }
+
+            if (incoming.Count > 0)
+            {
+                var ids = incoming.Keys.ToArray();
+                var existing = await context.Videos.Where(video => ids.Contains(video.VideoId)).ToListAsync(ct);
+                var byId = existing.ToLookup(video => video.VideoId, StringComparer.Ordinal);
+                foreach (var item in incoming.Values)
+                {
+                    playlist.Playlistvideos.Add(new Playlistvideo
                     {
-                        Video = evid != null ? evid : item.Video,
-                        AddedDate = item.AddedDate
+                        AddedDate = item.AddedToPlaylistDate,
+                        Video = byId[item.VideoID].FirstOrDefault() ?? new Video
+                        {
+                            VideoId = item.VideoID, Title = item.Title,
+                            ChannelTitle = item.ChannelTitle, Thumbnail = item.Thumbnail
+                        }
                     });
                 }
             }
 
-            if (vidsToRemove.Count > 0)
-            {
-                // set db playlist videos = db playlist videos where vids to remove does not contain
-                dbPlaylist.Playlistvideos = dbPlaylist.Playlistvideos.Where(x => vidsToRemove.Contains(x) == false).ToList();
-            }
-
-            await _playlistRepository.UpdatePlaylist(context, dbPlaylist);
-            await context.SaveChangesAsync();
-
-            // return fresh copy of db playlist
-            var freshDto = await GetPlaylistSorted(context, playlistID, new SearchChipBagDTO());
-
-            return freshDto;
+            playlist.PlaylistTitle = source.PlaylistTitle;
+            playlist.ChannelTitle = source.ChannelOwner;
+            playlist.UpdatedDate = DateTime.UtcNow;
         }
-
         public Task<IEnumerable<PlaylistDTO>> GetPlaylists(YTPSContext _context)
         {
             return _playlistRepository.GetPlaylists(_context);
@@ -288,11 +246,7 @@ namespace YTPlaylistSearcherWebApp.Services
 
     public interface IPlaylistService
     {
-        Task<PlaylistDetailsDTO> GetPlaylistDetails(string playlistID);
-        Task<PlaylistDTO> GetPlaylistFromYT(string playlistID);
-        Task<PlaylistDTO> GetPlaylist(YTPSContext context, string playlistID);
-        Task<PlaylistDTO> GetPlaylistSorted(YTPSContext context, string playlistID, SearchChipBagDTO bag);
-        Task<PlaylistDTO> RefreshPlaylist(YTPSContext context, string playlistID);
+        Task<PlaylistLoadResult> LoadPlaylist(YTPSContext context, string playlistId, PlaylistLoadMode mode, CancellationToken ct);
         Task<IEnumerable<PlaylistDTO>> GetPlaylists(YTPSContext _context);
         Task<IEnumerable<SharedPostDTO>> GetSharedPosts(YTPSContext _context, string username);
         Task<int> CreateSharedPost(YTPSContext context, CreateSharedPostModel sharedPostModel);
@@ -302,4 +256,8 @@ namespace YTPlaylistSearcherWebApp.Services
         Task CreateComment(YTPSContext context, VideoCommentDTO newComment);
         Task DeleteComment(YTPSContext context, VideoCommentDTO newComment, int userID);
     }
+
+    public enum PlaylistLoadMode { Direct, Cached, Refresh }
+
+    public sealed record PlaylistLoadResult(PlaylistDTO Playlist, PublicPlaylistResult Retrieval, bool CachePreserved = false);
 }

@@ -1,4 +1,4 @@
-﻿namespace YTPlaylistSearcherWebApp.DTOs
+namespace YTPlaylistSearcherWebApp.DTOs
 {
     public class PlaylistDTO
     {
@@ -7,6 +7,7 @@
         public string PlaylistTitle { get; set; }
         public string ChannelOwner { get; set; }
         public IReadOnlyList<string> PreviewThumbnails { get; set; } = [];
+        public string RefreshWarning { get; set; }
         public IEnumerable<VideoDTO> Videos { get; set; }
     }
 }

@@ -5,6 +5,7 @@ export interface PlaylistDTO {
   playlistTitle: string;
   channelOwner: string;
   previewThumbnails?: string[];
+  refreshWarning?: string;
   videos: VideoDTO[];
 }
 

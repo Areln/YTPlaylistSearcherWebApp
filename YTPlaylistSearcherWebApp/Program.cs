@@ -50,6 +50,10 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddControllers();
 
 builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("PublicPlaylist")
+    .RedactLoggedHeaders(_ => true)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddTransient<PublicPlaylistReader>();
 builder.Services.AddDataProtection();
 builder.Services.AddScoped<BrowserSessionIssuer>();
 builder.Services.AddHttpClient<GoogleOAuth>();

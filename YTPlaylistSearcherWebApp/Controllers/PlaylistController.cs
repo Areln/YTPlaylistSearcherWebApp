@@ -25,59 +25,74 @@ namespace YTPlaylistSearcherWebApp.Controllers
         }
 
         [HttpGet("GetPlaylistFromYT"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
-        public async Task<IActionResult> GetPlaylistFromYT([FromQuery] string playlistID)
-        {
-            try
-            {
-                var playlist = await _playlistService.GetPlaylistFromYT(playlistID);
-                return Ok(playlist);
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "GetPlaylistFromYT");
-                return BadRequest(e.Message + " " + e.InnerException);
-            }
-        }
+        public Task<IActionResult> GetPlaylistFromYT([FromQuery] string playlistID, CancellationToken ct) =>
+            LoadPublicPlaylist(playlistID, PlaylistLoadMode.Direct, ct);
 
         [HttpGet("GetPlaylist"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
-        public async Task<IActionResult> GetPlaylist([FromQuery] string playlistID)
-        {
-            try
-            {
-                var searchBag = new SearchChipBagDTO();
-                searchBag.Chips = new List<SearchChipDTO>();
-                searchBag.Chips.Add(new SearchChipDTO
-                {
-                    ChipType = "OrderVideoBy",
-                    Value = "PublishedDate",
-                    Modifier = "false"
-                });
-
-                var playlistDto = await _playlistService.GetPlaylistSorted(_context, playlistID, searchBag);
-                return Ok(playlistDto);
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "GetPlaylist");
-                return BadRequest(e.Message + " " + e.InnerException);
-            }
-        }
+        public Task<IActionResult> GetPlaylist([FromQuery] string playlistID, CancellationToken ct) =>
+            LoadPublicPlaylist(playlistID, PlaylistLoadMode.Cached, ct);
 
         [HttpPost("RefreshPlaylist"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
-        public async Task<IActionResult> RefreshPlaylist([FromQuery] string playlistID)
+        public Task<IActionResult> RefreshPlaylist([FromQuery] string playlistID, CancellationToken ct) =>
+            LoadPublicPlaylist(playlistID, PlaylistLoadMode.Refresh, ct);
+
+        private async Task<IActionResult> LoadPublicPlaylist(string playlistId, PlaylistLoadMode mode, CancellationToken ct)
         {
+            var reference = HttpContext.TraceIdentifier;
             try
             {
-                var playlistDto = await _playlistService.RefreshPlaylist(_context, playlistID);
-                return Ok(playlistDto);
+                var load = await _playlistService.LoadPlaylist(_context, playlistId, mode, ct);
+                var result = load.Retrieval;
+                if (result is null) return Ok(load.Playlist);
+
+                _logger.Log(result.IsComplete || result.Outcome == PlaylistRetrievalOutcome.Cancelled
+                        ? LogLevel.Information : LogLevel.Warning,
+                    "Public playlist {Operation} outcome {Outcome}; cause {Cause}; pages {Pages}; items {Items}; pagination completed {Completed}; page limit {Limit}; upstream status {Status}; reason {Reason}; cache preserved {CachePreserved}; reference {Reference}",
+                    mode, result.Outcome, result.FailureCause, result.PagesRequested, result.Items.Count,
+                    result.PaginationCompleted, result.LimitReached, (int?)result.Status, result.Reason, load.CachePreserved, reference);
+
+                if (result.IsComplete) return Ok(load.Playlist);
+                if (result.Outcome == PlaylistRetrievalOutcome.Cancelled) return StatusCode(499);
+
+                var (status, message) = DescribeFailure(result);
+                if (load.Playlist is not null)
+                {
+                    load.Playlist.RefreshWarning = "Showing cached results. " + message;
+                    return Ok(load.Playlist);
+                }
+                return StatusCode(status, new { message, reference });
             }
-            catch (Exception e)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                _logger.LogError(e, "GetPlaylist");
-                return BadRequest(e.Message + " " + e.InnerException);
+                _logger.LogInformation("Public playlist {Operation} was cancelled. Reference {Reference}.", mode, reference);
+                return StatusCode(499);
+            }
+            catch (Exception error)
+            {
+                _logger.LogError("Public playlist {Operation} failed with {ErrorType}. Reference {Reference}.",
+                    mode, error.GetType().Name, reference);
+                return StatusCode(500, new { message = "The app could not load the playlist. Try again.", reference });
             }
         }
 
+        private static (int Status, string Message) DescribeFailure(PublicPlaylistResult result)
+        {
+            var (status, message) = (result.FailureCause ?? result.Outcome) switch
+            {
+                PlaylistRetrievalOutcome.InvalidIdentifier => (400, "Enter a valid YouTube playlist URL or ID."),
+                PlaylistRetrievalOutcome.Inaccessible => (404, "This playlist was not found or is not accessible to public search."),
+                PlaylistRetrievalOutcome.QuotaExceeded => (503, "The app has reached its YouTube API quota. Try again later."),
+                PlaylistRetrievalOutcome.RateLimited => (429, "YouTube is limiting requests. Try again later."),
+                PlaylistRetrievalOutcome.TemporaryFailure => (503, "YouTube is temporarily unavailable. Try again later."),
+                PlaylistRetrievalOutcome.InvalidResponse => (502, "YouTube returned an invalid response. Try again later."),
+                _ => (502, "The app could not retrieve this playlist from YouTube.")
+            };
+
+            if (result.LimitReached) return (502, "The playlist exceeds the current retrieval limit.");
+            return result.Outcome == PlaylistRetrievalOutcome.Incomplete
+                ? (status, "The playlist retrieval was incomplete. " + message)
+                : (status, message);
+        }
         [HttpGet("GetPlaylists"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
         public async Task<IActionResult> GetPlaylists()
         {

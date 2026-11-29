@@ -1,0 +1,38 @@
+# Development roadmap
+
+| Phase | Milestone | Status |
+| --- | --- | --- |
+| 0 — Planning | 0.0 Project discovery and audit | Complete |
+| 0 — Planning | 0.1 Product specification and development guidelines | Complete |
+| 1 — Technical foundation | 1.1 Public playlist API reliability and pagination | Implemented. Both builds and 26 backend tests passed. Manual and production verification pending. |
+| 1 — Technical foundation | 1.2 Error handling and data integrity | Planned |
+| 1 — Technical foundation | 1.3 Managed playlist data models and automated tests | Planned |
+| 2 — Application UI/UX | 2.1 Design system and light/dark themes | Planned |
+| 2 — Application UI/UX | 2.2 Application shell and navigation | Planned |
+| 2 — Application UI/UX | 2.3 Account and YouTube connection interface | Planned |
+| 3 — Playlist management | 3.1 Playlist management workspace | Planned |
+| 3 — Playlist management | 3.2 Playlist creation, editing, and deletion dialogs | Planned |
+| 3 — Playlist management | 3.3 Video presentation and contextual actions | Planned |
+| 4 — Search and filtering | 4.1 Within-playlist search, sorting, and filtering | Planned |
+| 4 — Search and filtering | 4.2 Cross-playlist personal library search | Planned |
+| 5 — Bulk management | 5.1 Bulk selection | Planned |
+| 5 — Bulk management | 5.2 Bulk removal and copying | Planned |
+| 5 — Bulk management | 5.3 Moving videos between playlists | Planned |
+| 5 — Bulk management | 5.4 Operation progress and partial failure recovery | Planned |
+| 6 — Advanced playlist tools | 6.1 Playlist reordering | Planned |
+| 6 — Advanced playlist tools | 6.2 Duplicate and unavailable video detection | Planned |
+| 6 — Advanced playlist tools | 6.3 Playlist comparison | Planned |
+| 6 — Advanced playlist tools | 6.4 Playlist merging and cloning | Planned |
+| 6 — Advanced playlist tools | 6.5 Randomization, statistics, and export | Planned |
+| 7 — Discovery | 7.1 Discover redesign and improvements | Planned |
+| 7 — Discovery | 7.2 Private personal search history | Planned |
+| 8 — Community and administration | 8.1 Guest access and curated content | Planned |
+| 8 — Community and administration | 8.2 Community recommendations and comments | Planned |
+| 8 — Community and administration | 8.3 User approval and admin moderation | Planned |
+| 9 — Public launch readiness | 9.1 Security and privacy review | Planned |
+| 9 — Public launch readiness | 9.2 OAuth compliance and quota protection | Planned |
+| 9 — Public launch readiness | 9.3 Performance, accessibility, and public launch readiness | Planned |
+
+Phase 5 requires safe operation handling starting with the first bulk write. Milestone 5.4 consolidates and expands progress and recovery. Security, privacy, and quota protection apply throughout development. Phase 9 is the final readiness review. Milestone 1.2 awaits an explicit request.
+
+When closing a milestone, record which functionality is implemented, which builds and tests ran, what was tested manually, and what was verified in production. Record gaps and include a manual testing checklist for implementation work.

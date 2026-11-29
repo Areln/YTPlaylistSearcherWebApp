@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { finalize } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { PlaylistDTO, VideoDTO } from '../DTOs/PlaylistDTO';
 import { ActivatedRoute } from '@angular/router'
@@ -15,6 +17,8 @@ import { DiscoverSearchDetailsComponent } from '../discover-search/discover-sear
 })
 export class PlaylistSearchComponent {
 
+  private readonly destroyRef = inject(DestroyRef);
+  refreshWarning?: string;
   isLoading: boolean = false;
   errorMessage: string | null | undefined;
   loadPlaylistForm!: FormGroup;
@@ -86,19 +90,8 @@ export class PlaylistSearchComponent {
     this.errorMessage = null;
     this.isLoading = true;
 
-    this._playlistService.GetPlaylist(this.playlistID).subscribe(result => {
-      this.playlist = result;
-      this.ResultsSearch();
-      this.isLoading = false;
-      this.errorMessage = null;
-    },
-      error => {
-        console.error(error);
-        this.errorMessage = 'Could not load the playlist. Check the link and try again.';
-        this.isLoading = false;
-      });
+    this.load(this._playlistService.GetPlaylist(this.playlistID), false);
   }
-
   public ResultsSearch() {
     this.pageIndex = 0;
     const searchString = this.getSearchInput().trim().toLowerCase();
@@ -118,26 +111,33 @@ export class PlaylistSearchComponent {
   }
 
   public RefreshPlaylist() {
-    this.errorMessage = null;
-    this.isLoading = true;
-
-    this._playlistService.RefreshPlaylist(this.playlistID).subscribe(result => {
-      this.playlist = result;
-      this.ResultsSearch();
-      this.isLoading = false;
-      this.errorMessage = null;
-    },
-      error => {
-        console.error(error);
-        this.errorMessage = 'Could not load the playlist. Check the link and try again.';
-        this.isLoading = false;
-      });
-
+    if (this.isLoading) return;
+    this.load(this._playlistService.RefreshPlaylist(this.playlistID), true);
   }
 
+  private load(request: ReturnType<PlaylistService['GetPlaylist']>, refreshing: boolean) {
+    this.errorMessage = null;
+    this.refreshWarning = undefined;
+    this.isLoading = true;
+    request.pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.isLoading = false)
+    ).subscribe({
+      next: playlist => {
+        this.playlist = playlist;
+        this.refreshWarning = playlist.refreshWarning;
+        this.ResultsSearch();
+      },
+      error: error => {
+        const details = typeof error?.error?.message === 'string' ? error.error.message : 'Try again.';
+        this.errorMessage = (refreshing ? 'Refresh failed. Showing the previously loaded playlist. ' : 'Could not load the playlist. ') + details;
+      }
+    });
+  }
   public DeselectPlaylist() {
     this.ClearSearchString();
     this.playlist = null;
+    this.refreshWarning = undefined;
     this.videosToDisplay = [];
     this.loadPlaylistForm.controls.playlistLink.patchValue('');
     this.errorMessage = null;
