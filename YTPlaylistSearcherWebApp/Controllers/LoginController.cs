@@ -20,22 +20,33 @@ public class LoginController(YTPSContext context, ILoginService loginService, Br
     public async Task<IActionResult> Submit(LoginModel request)
     {
         if (string.IsNullOrWhiteSpace(request.UserName) || string.IsNullOrEmpty(request.Password) || request.Password.Length > 1024)
-            return Unauthorized();
+            return ApiErrors.Result(HttpContext, 401, "invalid_credentials", "The username, email or password is incorrect.");
 
         return await StartSession(await loginService.AttemptLogin(context, request));
     }
 
     [HttpPost("Register")]
     [EnableRateLimiting("credentials")]
-    public async Task<IActionResult> Register(LoginModel request)
+    public async Task<IActionResult> Register(LoginModel request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.UserName) || string.IsNullOrWhiteSpace(request.Email) ||
+        request.UserName = request.UserName?.Trim();
+        request.Email = request.Email?.Trim();
+        if (string.IsNullOrWhiteSpace(request.UserName) || request.UserName.Length > 45 ||
+            string.IsNullOrWhiteSpace(request.Email) || request.Email.Length > 45 ||
+            !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(request.Email) ||
             string.IsNullOrWhiteSpace(request.Password) || request.Password.Length > 1024)
-            return BadRequest();
+            return ApiErrors.Result(HttpContext, 400, "validation_failed", "Enter a username and valid email of up to 45 characters and a password.");
 
-        return await StartSession(await loginService.SubmitRegistration(context, request));
+        await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        var user = await loginService.SubmitRegistration(context, request);
+        if (user is null)
+            return ApiErrors.Result(HttpContext, 409, "account_conflict", "An account already uses those details.");
+
+        var session = await sessions.Create(user.UserID);
+        await transaction.CommitAsync(ct);
+        sessions.Append(Response, session);
+        return Ok(new { userName = user.UserName });
     }
-
     [HttpGet("session")]
     [Authorize]
     public IActionResult Session() => Ok(new { userName = User.Identity.Name });
@@ -60,7 +71,7 @@ public class LoginController(YTPSContext context, ILoginService loginService, Br
 
     private async Task<IActionResult> StartSession(UserDTO user)
     {
-        if (user is null) return Unauthorized();
+        if (user is null) return ApiErrors.Result(HttpContext, 401, "invalid_credentials", "The username, email or password is incorrect.");
 
         await sessions.SignIn(Response, user.UserID);
         return Ok(new { userName = user.UserName });

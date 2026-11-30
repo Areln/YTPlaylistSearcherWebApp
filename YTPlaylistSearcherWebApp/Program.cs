@@ -17,7 +17,7 @@ if (exportGoogleDiagnostics && !string.IsNullOrWhiteSpace(insightsConnection))
 {
     builder.Logging.AddFilter<OpenTelemetryLoggerProvider>((category, level) =>
         level >= LogLevel.Warning &&
-        category is "YTPlaylistSearcherWebApp.Controllers.GoogleController" or "YTPlaylistSearcherWebApp.Controllers.YouTubeController");
+        category is "YTPlaylistSearcherWebApp.Controllers.GoogleController" or "YTPlaylistSearcherWebApp.Controllers.YouTubeController" or "YTPlaylistSearcherWebApp.Services.ApiErrors");
     builder.Logging.AddOpenTelemetry(logging =>
     {
         logging.IncludeFormattedMessage = true;
@@ -47,7 +47,11 @@ builder.Services.AddRateLimiter(options =>
         }));
 });
 
-builder.Services.AddControllers();
+builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
+{
+    options.SuppressMapClientErrors = true;
+    options.InvalidModelStateResponseFactory = ApiErrors.Validation;
+});
 
 builder.Services.AddHttpClient();
 builder.Services.AddHttpClient("PublicPlaylist")
@@ -56,7 +60,12 @@ builder.Services.AddHttpClient("PublicPlaylist")
 builder.Services.AddTransient<PublicPlaylistReader>();
 builder.Services.AddDataProtection();
 builder.Services.AddScoped<BrowserSessionIssuer>();
-builder.Services.AddHttpClient<GoogleOAuth>();
+builder.Services.AddHttpClient<GoogleOAuth>()
+    .RedactLoggedHeaders(_ => true)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddHttpClient("YouTubeManagement")
+    .RedactLoggedHeaders(_ => true)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddTransient<IPlaylistService, PlaylistService>();
 builder.Services.AddTransient<IPlaylistRepository, PlaylistRepository>();
 builder.Services.AddTransient<ILoginService, LoginService>();
@@ -85,6 +94,8 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
+var apiLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(ApiErrors).FullName);
+app.Use((context, next) => ApiErrors.Handle(context, next, apiLogger));
 app.Use(async (context, next) =>
 {
     if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) &&
@@ -125,7 +136,7 @@ if (app.Environment.IsDevelopment())
         string.Join("\n", endpointSources.SelectMany(source => source.Endpoints)));
 }
 
-foreach (var route in new[] { "/", "/search/{id?}", "/discover", "/shared", "/profile/{username}", "/loggedout", "/my-playlists" })
+foreach (var route in new[] { "/", "/search/{id?}", "/discover", "/shared", "/profile/{username}", "/loggedout", "/my-playlists/{playlistId?}", "/settings" })
 {
     app.MapFallbackToFile(route, "index.html");
 }

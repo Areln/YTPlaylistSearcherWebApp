@@ -1,3 +1,4 @@
+import { apiError } from '../../services/api-error';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, Input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup } from '@angular/forms';
@@ -23,7 +24,7 @@ export class CommentSectionComponent {
   loaded = false;
   loading = false;
   updating = false;
-  loadError = false;
+  loadError = '';
   actionError = '';
 
   constructor(private service: PlaylistService) {}
@@ -35,15 +36,15 @@ export class CommentSectionComponent {
   loadComments() {
     if (this.loading) return;
     this.loading = true;
-    this.loadError = false;
+    this.loadError = '';
     this.service.GetVideoComments(this.videoID).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: comments => {
         this.comments = comments;
         this.loaded = true;
         this.loading = false;
       },
-      error: () => {
-        this.loadError = true;
+      error: error => {
+        this.loadError = apiError(error, 'Could not load comments.').message;
         this.loading = false;
       }
     });
@@ -61,8 +62,9 @@ export class CommentSectionComponent {
         this.updating = false;
         this.loadComments();
       },
-      error: () => {
-        this.actionError = 'Could not post your comment. Try again.';
+      error: error => {
+        const failure = apiError(error, 'Could not post your comment.');
+        this.actionError = failure.code === 'network_error' ? 'Your comment may have been posted. Reload comments before trying again.' : failure.message;
         this.updating = false;
       }
     });
@@ -79,8 +81,8 @@ export class CommentSectionComponent {
         this.updating = false;
         this.loadComments();
       },
-      error: () => {
-        this.actionError = 'Could not delete the comment. Try again.';
+      error: error => {
+        this.actionError = apiError(error, 'Could not delete the comment.').message;
         this.updating = false;
       }
     });

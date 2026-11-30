@@ -250,7 +250,7 @@ public sealed class PublicPlaylistTests
         Assert.Equal(empty ? Empty : Complete, response.Retrieval.Outcome);
     }
 
-    private static async Task<YTPSContext> Database()
+    internal static async Task<YTPSContext> Database()
     {
         var db = new YTPSContext(new DbContextOptionsBuilder<YTPSContext>().UseSqlite("Data Source=:memory:").Options);
         await db.Database.OpenConnectionAsync();
@@ -260,7 +260,7 @@ public sealed class PublicPlaylistTests
         return db;
     }
 
-    private static async Task Seed(YTPSContext db)
+    internal static async Task Seed(YTPSContext db)
     {
         var video = new Video { VideoId = ExistingVideo, Title = "Referenced video" };
         db.Playlists.AddRange(

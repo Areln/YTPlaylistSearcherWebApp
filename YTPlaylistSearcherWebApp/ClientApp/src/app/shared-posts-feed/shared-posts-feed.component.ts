@@ -1,5 +1,6 @@
-import { EMPTY, catchError, exhaustMap, merge, timer } from 'rxjs';
-import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import { apiError } from '../services/api-error';
+import { EMPTY, catchError, exhaustMap, finalize, startWith, switchMap, timer } from 'rxjs';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, Input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SharedPostDTO } from '../DTOs/SharedPostDTO';
 import { PlaylistService } from '../services/PlaylistService';
@@ -20,16 +21,22 @@ export class SharedPostsFeedComponent {
   readonly previewLimit = 5;
   isLoading = true;
   errorMessage = '';
+  actionError = '';
+  readonly deleting = new Set<number>();
+  private readonly destroyRef = inject(DestroyRef);
   sharedPosts: FeedPost[] = [];
 
   constructor(private playlistService: PlaylistService) {
-    merge(timer(0, 15000), playlistService.sharedPostsChanged).pipe(
-      exhaustMap(() => playlistService.GetSharedPosts().pipe(
-        catchError(() => {
+    playlistService.sharedPostsChanged.pipe(
+      startWith(undefined),
+      switchMap(() => timer(0, 15000).pipe(
+        exhaustMap(() => playlistService.GetSharedPosts().pipe(
+        catchError(error => {
           this.isLoading = false;
-          this.errorMessage = 'Could not load shared playlists and videos.';
+          this.errorMessage = apiError(error, 'Could not load shared playlists and videos.').message;
           return EMPTY;
         })
+        ))
       )),
       takeUntilDestroyed()
     ).subscribe(posts => {
@@ -50,15 +57,18 @@ export class SharedPostsFeedComponent {
   }
 
   DeletePost(post: SharedPostDTO) {
-    this.playlistService.DeletePost(post.postID).subscribe({
-      next: deleted => {
-        if (deleted) {
-          this.removePost(post.postID);
-        } else {
-          this.errorMessage = 'Could not delete this post.';
-        }
+    if (this.deleting.has(post.postID)) return;
+    this.deleting.add(post.postID);
+    this.actionError = '';
+    this.playlistService.DeletePost(post.postID).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.deleting.delete(post.postID))
+    ).subscribe({
+      next: () => {
+        this.removePost(post.postID);
+        this.playlistService.sharedPostsChanged.next();
       },
-      error: () => this.errorMessage = 'Could not delete this post.'
+      error: error => this.actionError = apiError(error, 'Could not delete this post.').message
     });
   }
 }

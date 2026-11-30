@@ -24,7 +24,7 @@ export class AuthGuard implements CanActivate {
   async canActivate() {
     try {
       const session = await firstValueFrom(this.http.get<BrowserSession>(this.baseUrl + 'login/session'));
-      this.onLogin(session);
+      if (this.currentSession()?.userName !== session.userName) this.onLogin(session);
       return true;
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 401) this.currentSession.set(null);
@@ -44,6 +44,6 @@ export class AuthGuard implements CanActivate {
 
   expireSession() {
     this.currentSession.set(null);
-    void this.router.navigate(['/loggedout']);
+    void this.router.navigate(['/loggedout'], { queryParams: { reason: 'session-expired' } });
   }
 }

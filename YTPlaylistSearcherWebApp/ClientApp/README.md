@@ -32,7 +32,7 @@ The server encrypts the YouTube refresh token with ASP.NET Core Data Protection.
 
 ### Google and YouTube diagnostics
 
-Google and YouTube warnings appear in the local ASP.NET Core log. To export them to Application Insights locally, set `APPLICATIONINSIGHTS_CONNECTION_STRING` and `Telemetry:ExportGoogleDiagnostics` in user secrets, then restart with the Development launch profile. In Azure App Service, use `APPLICATIONINSIGHTS_CONNECTION_STRING` and `Telemetry__ExportGoogleDiagnostics=true`. The startup log confirms when the exporter is configured. Use this exporter with App Service Application Insights autoinstrumentation disabled to avoid duplicate telemetry. The exporter sends warning-level and higher logs from the Google and YouTube controllers.
+Google and YouTube warnings appear in the local ASP.NET Core log. To export them to Application Insights locally, set `APPLICATIONINSIGHTS_CONNECTION_STRING` and `Telemetry:ExportGoogleDiagnostics` in user secrets, then restart with the Development launch profile. In Azure App Service, use `APPLICATIONINSIGHTS_CONNECTION_STRING` and `Telemetry__ExportGoogleDiagnostics=true`. The startup log confirms when the exporter is configured. Use this exporter with App Service Application Insights autoinstrumentation disabled to avoid duplicate telemetry. The exporter sends warning-level and higher logs from the Google and YouTube controllers and centralized API error handler.
 
 In the Application Insights resource's **Logs** view, filter by the reference shown in My Playlists.
 

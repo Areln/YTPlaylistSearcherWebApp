@@ -1,0 +1,20 @@
+
+mat-dialog-content { overflow-wrap: anywhere; }
+mat-dialog-content > p:first-child { margin-top: 0; }
+label { display: block; margin-block: var(--space-2); font-weight: var(--weight-semibold); }
+.ds-input { width: 100%; }
+.secondary, small { color: var(--ink-secondary); font-weight: 400; }
+small { display: block; }
+fieldset, .target {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+}
+legend { font-weight: var(--weight-semibold); }
+.option { display: flex; align-items: center; gap: var(--space-3); min-height: var(--touch-height); }
+.option input { accent-color: var(--action); flex: 0 0 auto; }
+.target p { margin: var(--space-1) 0 0; text-transform: capitalize; }
+.validation { margin-top: var(--space-1); color: var(--danger); }
+mat-dialog-actions { flex-wrap: wrap; gap: var(--space-2); }

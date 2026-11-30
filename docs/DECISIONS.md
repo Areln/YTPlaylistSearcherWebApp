@@ -21,12 +21,57 @@
 - Reconcile memberships, metadata and timestamp in one relational save following complete retrieval. Preserve shared videos, comments and unrelated memberships.
 - Use SQLite in memory for relational tests. Live MySQL behavior and cross-instance concurrency remain separate verification concerns.
 
+## Milestone 1.2 decisions
+
+- Use one API error envelope with safe titles, actionable codes and diagnostic references. Preserve Google callback redirects and cached-read warnings as part of those workflows.
+- Scope community updates to authenticated user IDs and use local transactions for related account, connection and completed cache writes. Do not span YouTube and database work with one transaction.
+- Send managed writes once. Keep a confirmed write separate from a failed follow-up read, and require a refresh before retrying a potentially successful write. Durable mutation idempotency and strict cross-instance database uniqueness require separate design.
+- Keep the existing role policies. Manual and production verification are tracked separately from build and automated test status.
+
+## Milestone 1.3 decisions
+
+- Keep OAuth transport models separate from the application DTOs. Use nullable metadata and retain unavailable or incomplete rows when the playlist item identity is valid.
+- Use playlist item ID for a managed occurrence and video ID for the referenced video. Ownership and membership still require live server-side checks.
+- Track the continuation chain and merge overlapping pages by occurrence ID. Provider totals are advisory and a terminal shortfall or token cycle keeps the local collection incomplete.
+- Use existing requests for metadata. Owned playlist listing also requests contentDetails for item count. Future batched video enrichment, a private library index, database uniqueness changes and durable cross-tab mutation idempotency remain separate concerns.
+
+## Milestone 2.1 decisions
+
+- Use indigo, neutral surfaces, and DM Sans with shared semantic tokens. Management uses compact rows and discovery uses larger thumbnails.
+- Default appearance to System and store explicit preferences in the browser. The root scheme powers both app CSS and Material overlays.
+- Use Angular Material Sass theming and supported component overrides. Reuse the [design system](DESIGN_SYSTEM.md) for future shell, account and workspace work.
+
+## Milestone 2.2 decisions
+
+- Keep one router outlet in the shell. Derive active navigation and header context from the current route.
+- Store desktop collapse in the browser and use a separate transient CDK drawer at narrow widths.
+- Keep the document as the primary page scroll surface. Scope width constraints to the page or form and use container queries for workspace layouts.
+- Use the existing appearance and logout controls in the compact header. Keep the signed-out header focused on branding and appearance.
+
+## Milestone 2.3 decisions
+
+- Keep Google sign-in and YouTube playlist access in separate settings panels. The Account section uses only the available session username.
+- Scope shared connection state to the active browser session, coalesce status reads and ignore old responses. Present a stored grant as saved authorization.
+- Whitelist OAuth return sources and store the selection in the protected flow cookie. Keep consent scopes and redirect URI.
+- Confirm disconnect and remove the local grant. Verify upstream revocation policy separately before public launch.
+
+## Milestone 3.1 decisions
+
+- Use route-based restoration. Private playlist and video data, filter text and drafts are workspace memory. Local storage holds layout preferences only.
+- Reuse the loaded playlist DTO during ordinary selection. Resolve unloaded direct IDs with a narrow, authenticated read and live provider ownership verification. Keep manually paged lists and avoid library-wide retrieval.
+- Retain document scrolling for videos and isolate only the desktop playlist list. The compact video toolbar is the extension point for later filtering and contextual actions. Keep temporary focused forms until the reusable dialogs milestone.
+
+## Milestone 3.2 decisions
+
+- Keep create and edit in a single dialog and whole-playlist deletion in its own confirmation dialog. Keep single-video addition and removal in the existing workspace.
+- Send one owned deletion using the existing OAuth grant, and verify access with a metadata read after an uncertain result. Absence is reported as loss of access unless the write itself was confirmed.
+- Evict public playlist metadata and memberships before a managed delete or change to Private. Hide playlist posts whose cache entry is absent. Keep videos, comments and the underlying shared posts. Durable invalidation and external visibility changes remain separate work.
+
 ## Open decisions
 
 - **Community audiences and role transitions.** Earlier discussion proposed allowing unverified members to see posts and comments by other unverified members, making historical posts and comments visible to other verified members once the author is verified, and giving verified members access to all member content. Confirm how those member-only rules fit with public participation by approved users. Define approval, reversal, and moderation workflows.
 - **Curation and discovery eligibility.** Decide who curates anonymous content and how entries are selected and removed. Define how a publicly accessible playlist or video becomes eligible for shared discovery, while keeping personal searches and access-controlled data private. The current recently searched cards are derived from the shared cache.
 - **Personal-library indexing and retention.** Decide whether owned data is fetched live or indexed privately, how it is refreshed, and what is retained or removed after disconnect.
-- **Visual identity.** Choose the palette, typography, density, and theme behavior during milestone 2.1.
 - **Advanced tool semantics.** Decide how duplicate occurrences, unavailable items, ordering, and partially successful requests appear in tool previews and which export formats are supported.
 
 The [product specification](PRODUCT_SPEC.md) and [roadmap](ROADMAP.md) describe intended behavior. The [project context](PROJECT_CONTEXT.md) records the current implementation.

@@ -37,15 +37,18 @@ public sealed class GoogleController(
 
     [HttpPost("link")]
     [Authorize(Roles = "Admin, Trusted, Standard")]
-    public Task<IActionResult> Link() => Begin("link");
+    public Task<IActionResult> Link([FromQuery] string from) => Begin("link", from);
 
     [HttpPost("youtube")]
     [Authorize(Roles = "Admin, Trusted, Standard")]
-    public Task<IActionResult> ConnectYouTube() => Begin("youtube");
+    public Task<IActionResult> ConnectYouTube([FromQuery] string from) => Begin("youtube", from);
 
-    private async Task<IActionResult> Begin(string purpose)
+    private async Task<IActionResult> Begin(string purpose, string from = null)
     {
-        if (!google.Enabled) return NotFound();
+        if (!google.Enabled) return ApiErrors.Result(HttpContext, 503, "google_unavailable", "Google authorization is unavailable.");
+
+        if (from is not (null or "settings" or "playlists") || purpose == "link" && from == "playlists")
+            return ApiErrors.Result(HttpContext, 400, "validation_failed", "Unknown authorization return destination.");
 
         var verifier = BrowserSession.NewSecret();
         var state = BrowserSession.NewSecret();
@@ -55,7 +58,7 @@ public sealed class GoogleController(
         if (purpose != "signin" && (userId is null || sessionHash is null))
             return Unauthorized();
 
-        var flow = new GoogleFlow(purpose, verifier, state, userId, sessionHash);
+        var flow = new GoogleFlow(purpose, verifier, state, userId, sessionHash, from == "settings" || purpose == "link");
         var options = BrowserSession.CookieSettings(DateTimeOffset.UtcNow.AddMinutes(10));
         options.SameSite = SameSiteMode.Lax;
         Response.Cookies.Append(FlowCookie, FlowProtector.Protect(JsonSerializer.Serialize(flow), TimeSpan.FromMinutes(10)), options);
@@ -67,7 +70,7 @@ public sealed class GoogleController(
     [HttpGet("callback")]
     public async Task<IActionResult> Callback([FromQuery] string code, [FromQuery] string state, CancellationToken ct)
     {
-        if (!google.Enabled) return NotFound();
+        if (!google.Enabled) return ApiErrors.Result(HttpContext, 503, "google_unavailable", "Google authorization is unavailable.");
         Response.Headers["Referrer-Policy"] = "no-referrer";
         var options = BrowserSession.CookieSettings();
         options.SameSite = SameSiteMode.Lax;
@@ -84,8 +87,14 @@ public sealed class GoogleController(
             flow = null;
         }
 
-        var page = flow?.Purpose is "link" or "youtube" ? "/my-playlists" : "/loggedout";
-        IActionResult Result(string status) => Redirect(google.AppUrl(page + "?google=" + status));
+        var page = flow?.Purpose switch
+        {
+            "link" => "/settings?section=connections",
+            "youtube" when flow.ReturnToSettings => "/settings?section=connections",
+            "youtube" => "/my-playlists",
+            _ => "/loggedout"
+        };
+        IActionResult Result(string status) => Redirect(google.AppUrl(Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(page, "google", status)));
         if (flow is null || !string.Equals(state, flow.State, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(code))
             return Result("cancelled");
 
@@ -106,6 +115,7 @@ public sealed class GoogleController(
                 return Redirect(google.AppUrl("/search"));
             }
 
+            await using var connectionTransaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
             var now = DateTime.UtcNow;
             if (!int.TryParse(flow.UserId, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ||
                 !await db.Users.AnyAsync(x => x.Id == id && x.AccountStatusNavigation.StatusName == "Active" &&
@@ -136,18 +146,21 @@ public sealed class GoogleController(
             }
 
             await db.SaveChangesAsync(ct);
+            await connectionTransaction.CommitAsync(ct);
             return Result(flow.Purpose == "link" ? "linked" : "connected");
         }
-        catch (Exception exception) when (exception is HttpRequestException or InvalidGoogleGrantException or DbUpdateException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or InvalidGoogleGrantException or DbUpdateException or JsonException || ApiErrors.IsDataConflict(exception) ||
+            exception is OperationCanceledException && !ct.IsCancellationRequested)
         {
             logger.LogWarning("Google authorization failed for flow {Purpose} ({ErrorType}). Reference {Reference}.",
                 flow.Purpose, exception.GetType().Name, HttpContext.TraceIdentifier);
-            return Result("failed");
+            return Result(ApiErrors.IsDataConflict(exception) ? "conflict" : "failed");
         }
     }
 
     private async Task<User> CreateGoogleUser(GoogleProfile profile, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         if (!profile.EmailVerified || string.IsNullOrWhiteSpace(profile.Email) ||
             await db.Users.AnyAsync(x => x.Email == profile.Email || x.UserName == profile.Email, ct))
             return null;
@@ -161,7 +174,6 @@ public sealed class GoogleController(
             AuthenticationNavigation = new Userauthentication { PasswordSalt = string.Empty }
         };
         user.AuthenticationNavigation.Password = passwords.HashPassword(user, BrowserSession.NewSecret());
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
         db.GoogleConnections.Add(new GoogleConnection { UserId = user.Id, Subject = profile.Subject });
@@ -170,5 +182,5 @@ public sealed class GoogleController(
         return user;
     }
 
-    private sealed record GoogleFlow(string Purpose, string Verifier, string State, string UserId, string SessionHash);
+    private sealed record GoogleFlow(string Purpose, string Verifier, string State, string UserId, string SessionHash, bool ReturnToSettings = false);
 }

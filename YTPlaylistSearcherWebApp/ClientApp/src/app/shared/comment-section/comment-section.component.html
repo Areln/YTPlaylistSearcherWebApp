@@ -14,11 +14,11 @@
     </button>
   </form>
 
-  <p *ngIf="actionError" class="error" role="alert">{{ actionError }}</p>
+  <p *ngIf="actionError" class="feedback error" role="alert">{{ actionError }}</p>
   <mat-progress-bar *ngIf="loading || updating" mode="indeterminate" aria-label="Updating comments"></mat-progress-bar>
 
-  <div *ngIf="loadError" class="load-error" role="alert">
-    <p>Could not load comments.</p>
+  <div *ngIf="loadError" class="load-error feedback error" role="alert">
+    <p>{{ loadError }}</p>
     <button mat-button type="button" (click)="loadComments()" [disabled]="updating">Retry</button>
   </div>
 
@@ -32,7 +32,7 @@
           <span>{{ item.createdDate }}</span>
         </div>
         <p class="comment-body">{{ item.comment }}</p>
-        <button *ngIf="item.canDelete" mat-button type="button" class="delete"
+        <button *ngIf="item.canDelete" mat-button type="button" class="delete action-destructive"
                 [disabled]="loading || updating" (click)="deleteComment(item.id)">Delete comment</button>
       </li>
     }

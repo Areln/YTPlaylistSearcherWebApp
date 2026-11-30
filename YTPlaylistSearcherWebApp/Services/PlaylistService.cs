@@ -33,7 +33,7 @@ namespace YTPlaylistSearcherWebApp.Services
                 return new(direct.IsComplete ? FromYouTube(direct) : null, direct);
             }
 
-            var cached = await _playlistRepository.GetPlaylist(context, playlistId, ct);
+            var cached = await _playlistRepository.GetPlaylist(context, playlistId, ct, track: false);
             if (mode == PlaylistLoadMode.Refresh && cached is null)
                 return new(null, new(PlaylistRetrievalOutcome.Inaccessible, [], null, 0));
 
@@ -51,14 +51,32 @@ namespace YTPlaylistSearcherWebApp.Services
 
             ct.ThrowIfCancellationRequested();
             var source = FromYouTube(result);
-            var playlist = cached ?? new Playlist { PlaylistId = playlistId };
+            // Re-read inside the transaction so overlapping requests use current committed data.
+            await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            var current = await _playlistRepository.GetPlaylist(context, playlistId, ct);
+            if (cached is not null && current is null)
+                throw new ApiOperationException(409, "cache_refresh_conflict", "The cached playlist changed during the request. Reload to check whether it is accessible.");
+            if (current is not null && (cached is null || !SameCachedSnapshot(cached, current)))
+            {
+                if (mode == PlaylistLoadMode.Refresh)
+                    throw new ApiOperationException(409, "cache_refresh_conflict", "The playlist was refreshed by another request. Reload to see the current results.");
+                return new(ToSearchDto(current), null);
+            }
+            var playlist = current ?? new Playlist { PlaylistId = playlistId };
             await Reconcile(context, playlist, source, ct);
-            if (cached is null) context.Playlists.Add(playlist);
+            if (current is null) context.Playlists.Add(playlist);
 
             // All membership, metadata and timestamp changes commit together in one EF save.
             await context.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             return new(ToSearchDto(playlist), result);
         }
+
+        private static bool SameCachedSnapshot(Playlist before, Playlist current) =>
+            before.UpdatedDate == current.UpdatedDate && before.PlaylistTitle == current.PlaylistTitle &&
+            before.ChannelTitle == current.ChannelTitle &&
+            before.Playlistvideos.Select(item => (item.VideoId, item.AddedDate)).ToHashSet()
+                .SetEquals(current.Playlistvideos.Select(item => (item.VideoId, item.AddedDate)));
 
         private static PlaylistDTO FromYouTube(PublicPlaylistResult result) => new()
         {
@@ -130,73 +148,57 @@ namespace YTPlaylistSearcherWebApp.Services
             return _playlistRepository.GetPlaylists(_context);
         }
 
-        public async Task<IEnumerable<SharedPostDTO>> GetSharedPosts(YTPSContext _context, string username)
+        public async Task<IEnumerable<SharedPostDTO>> GetSharedPosts(YTPSContext context, int userId)
         {
-            var result = await _playlistRepository.GetSharedPosts(_context);
-
-            var dto = PlaylistMapper.MapToDTO(result).ToList();
-
-            foreach (var item in dto)
+            var posts = await _playlistRepository.GetSharedPosts(context);
+            return posts.Select(post =>
             {
-                if (item.userName == username)
+                var dto = PlaylistMapper.MapToDTO(post);
+                dto.isOwned = post.UserId == userId;
+                return dto;
+            }).ToList();
+        }
+
+        public async Task<int> CreateSharedPost(YTPSContext context, CreateSharedPostModel input,
+            int userId, CancellationToken ct)
+        {
+            var post = new Sharedpost { UserId = userId, Type = input.Type, CreatedDate = DateTime.Now };
+            if (input.Type == "video")
+            {
+                var video = await context.Videos.FirstOrDefaultAsync(
+                    row => row.Id == input.ContentID && row.Playlistvideos.Any(), ct);
+                if (video is null) throw new ApiOperationException(404, "not_found", "The cached video was not found.");
+                post.Content = video.Title;
+                post.Thumbnail = video.Thumbnail;
+                post.Link = video.VideoId;
+            }
+            else
+            {
+                var playlist = await context.Playlists.Include(row => row.Playlistvideos)
+                    .ThenInclude(item => item.Video).FirstOrDefaultAsync(row => row.Id == input.ContentID, ct);
+                if (playlist is null) throw new ApiOperationException(404, "not_found", "The cached playlist was not found.");
+                post.Content = playlist.PlaylistTitle;
+                post.Link = playlist.PlaylistId;
+                // The legacy column permits 300 characters. Keep complete thumbnail URLs.
+                var urls = new List<string>();
+                var remaining = 300;
+                foreach (var thumbnail in playlist.Playlistvideos.Select(item => item.Video.Thumbnail)
+                    .Where(url => !string.IsNullOrWhiteSpace(url)).Distinct().Take(6))
                 {
-                    item.isOwned = true;
+                    var length = thumbnail.Length + (urls.Count == 0 ? 0 : 1);
+                    if (length > remaining) continue;
+                    urls.Add(thumbnail);
+                    remaining -= length;
                 }
+                post.Thumbnail = string.Join(',', urls);
             }
-
-            return dto;
+            context.Sharedposts.Add(post);
+            await context.SaveChangesAsync(ct);
+            return post.Id;
         }
 
-        public async Task<int> CreateSharedPost(YTPSContext context, CreateSharedPostModel sharedPostModel)
-        {
-            string thumbnails = string.Empty;
-
-            if (sharedPostModel.Type == "playlist")
-            {
-                var _thumbnails = await GetPlaylistThumbnails(context, sharedPostModel.ContentID);
-                thumbnails = string.Join(',', _thumbnails);
-            }
-
-            var newPost = new Sharedpost
-            {
-                User = context.Users.Where(x => x.UserName == sharedPostModel.UserName).FirstOrDefault(),
-                Content = sharedPostModel.Type == "video" ? context.Playlistvideos.Select(x => x.Video).Where(x => x.Id == sharedPostModel.ContentID).FirstOrDefault().Title : context.Playlists.Where(x => x.Id == sharedPostModel.ContentID).FirstOrDefault().PlaylistTitle,
-                CreatedDate = DateTime.Now,
-                Thumbnail = sharedPostModel.Type == "video" ? context.Playlistvideos.Select(x => x.Video).Where(x => x.Id == sharedPostModel.ContentID).FirstOrDefault().Thumbnail : thumbnails,
-                Link = sharedPostModel.Type == "video" ? context.Playlistvideos.Select(x => x.Video).Where(x => x.Id == sharedPostModel.ContentID).FirstOrDefault().VideoId : context.Playlists.Where(x => x.Id == sharedPostModel.ContentID).FirstOrDefault().PlaylistId,
-                Type = sharedPostModel.Type,
-            };
-
-            await _playlistRepository.AddSharedPost(context, newPost);
-            await context.SaveChangesAsync();
-
-            return newPost.Id;
-        }
-
-        public async Task<IEnumerable<string>> GetPlaylistThumbnails(YTPSContext context, int playlistID)
-        {
-            var temp = context.Playlists.Include(x => x.Playlistvideos)
-                                            .ThenInclude(x => x.Video)
-                                                .Where(x => x.Id == playlistID)
-                                                .FirstOrDefault().Playlistvideos.Take(6).Select(x => x.Video.Thumbnail).AsEnumerable();
-            return temp;
-        }
-
-        public async Task<bool> DeletePost(YTPSContext context, int id, string username)
-        {
-            var post = await _playlistRepository.GetPost(context, id);
-
-            if (post.User.UserName == username)
-            {
-                context.Sharedposts.Remove(post);
-                await context.SaveChangesAsync();
-
-                return true;
-            }
-
-            return false;
-        }
-
+        public async Task<bool> DeletePost(YTPSContext context, int id, int userId, CancellationToken ct) =>
+            await context.Sharedposts.Where(post => post.Id == id && post.UserId == userId).ExecuteDeleteAsync(ct) > 0;
         public async Task<IEnumerable<VideoDTO>> SearchVideos(YTPSContext context, AdvancedSearchRequestDTO searchRequest)
         {
             var searchResults = await _playlistRepository.SearchVideos(context, searchRequest);
@@ -204,16 +206,16 @@ namespace YTPlaylistSearcherWebApp.Services
             return dtos.Take(100);
         }
 
-        public async Task<IEnumerable<VideoCommentDTO>> GetVideoComments(YTPSContext context, int videoID, string value)
+        public async Task<IEnumerable<VideoCommentDTO>> GetVideoComments(YTPSContext context, int videoID, int userId)
         {
             var commentEntities = await _playlistRepository.GetVideoComments(context, videoID);
             var dtos = PlaylistMapper.MapToDTO(commentEntities);
 
-            var userID = int.Parse(value);
+
 
             dtos = dtos.Select(x =>
             {
-                if (x.UserId == userID)
+                if (x.UserId == userId)
                 {
                     x.CanDelete = true;
                 }
@@ -223,38 +225,31 @@ namespace YTPlaylistSearcherWebApp.Services
             return dtos;
         }
 
-        public async Task CreateComment(YTPSContext context, VideoCommentDTO newComment)
+        public async Task CreateComment(YTPSContext context, int videoId, string comment, int userId, CancellationToken ct)
         {
-            var entity = PlaylistMapper.MapToModel(newComment);
-            entity.User = await context.Users.FirstOrDefaultAsync(x => x.Id == newComment.User.UserID) ?? throw new Exception("User Not Found!");
-            await _playlistRepository.AddComment(context, entity);
-            await context.SaveChangesAsync();
+            if (!await context.Videos.AnyAsync(video => video.Id == videoId, ct))
+                throw new ApiOperationException(404, "not_found", "The cached video was not found.");
+            context.Videocomments.Add(new Videocomment
+            {
+                VideoId = videoId, UserId = userId, Comment = comment, CreatedDate = DateTime.Now
+            });
+            await context.SaveChangesAsync(ct);
         }
 
-        public async Task DeleteComment(YTPSContext context, VideoCommentDTO newComment, int userID)
-        {
-            var entity = await context.Videocomments.FirstOrDefaultAsync(x => x.Id == newComment.Id && x.UserId == userID);
-
-            if (entity == null)
-                throw new Exception("Comment not found!");
-
-            context.Remove(entity);
-
-            await context.SaveChangesAsync();
-        }
+        public async Task<bool> DeleteComment(YTPSContext context, int id, int userId, CancellationToken ct) =>
+            await context.Videocomments.Where(comment => comment.Id == id && comment.UserId == userId).ExecuteDeleteAsync(ct) > 0;
     }
-
     public interface IPlaylistService
     {
         Task<PlaylistLoadResult> LoadPlaylist(YTPSContext context, string playlistId, PlaylistLoadMode mode, CancellationToken ct);
         Task<IEnumerable<PlaylistDTO>> GetPlaylists(YTPSContext _context);
-        Task<IEnumerable<SharedPostDTO>> GetSharedPosts(YTPSContext _context, string username);
-        Task<int> CreateSharedPost(YTPSContext context, CreateSharedPostModel sharedPostModel);
-        Task<bool> DeletePost(YTPSContext context, int id, string username);
+        Task<IEnumerable<SharedPostDTO>> GetSharedPosts(YTPSContext context, int userId);
+        Task<int> CreateSharedPost(YTPSContext context, CreateSharedPostModel input, int userId, CancellationToken ct);
+        Task<bool> DeletePost(YTPSContext context, int id, int userId, CancellationToken ct);
         Task<IEnumerable<VideoDTO>> SearchVideos(YTPSContext context, AdvancedSearchRequestDTO searchRequest);
-        Task<IEnumerable<VideoCommentDTO>> GetVideoComments(YTPSContext context, int videoID, string value);
-        Task CreateComment(YTPSContext context, VideoCommentDTO newComment);
-        Task DeleteComment(YTPSContext context, VideoCommentDTO newComment, int userID);
+        Task<IEnumerable<VideoCommentDTO>> GetVideoComments(YTPSContext context, int videoID, int userId);
+        Task CreateComment(YTPSContext context, int videoId, string comment, int userId, CancellationToken ct);
+        Task<bool> DeleteComment(YTPSContext context, int id, int userId, CancellationToken ct);
     }
 
     public enum PlaylistLoadMode { Direct, Cached, Refresh }

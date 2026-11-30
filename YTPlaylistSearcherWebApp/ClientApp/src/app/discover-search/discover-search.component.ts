@@ -1,3 +1,4 @@
+import { apiError } from '../services/api-error';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder } from '@angular/forms';
@@ -47,9 +48,9 @@ export class DiscoverSearchComponent implements OnInit {
           this.results = results;
           this.isLoading = false;
         },
-        error: () => {
+        error: error => {
           this.results = undefined;
-          this.errorMessage = 'Could not search videos. Try again.';
+          this.errorMessage = apiError(error, 'Could not search videos. Try again.').message;
           this.isLoading = false;
         }
       });

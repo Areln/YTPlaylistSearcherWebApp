@@ -29,7 +29,8 @@ namespace YTPlaylistSearcherWebApp.Repositories
                 .Include(x => x.AccountStatusNavigation)
                 .Include(x => x.RoleNavigation)
                 .ThenInclude(x => x.Rolepolicies)
-                .Where(x => x.UserName == loginData.UserName || x.UserName == loginData.Email || x.Email == loginData.UserName)
+                .Where(x => x.UserName == loginData.UserName || x.Email == loginData.UserName ||
+                    (loginData.Email != null && (x.UserName == loginData.Email || x.Email == loginData.Email)))
                 .FirstOrDefault();
 
             return user;
@@ -43,11 +44,9 @@ namespace YTPlaylistSearcherWebApp.Repositories
                 .Select(x => x.AuthenticationNavigation)
                 .FirstOrDefault();
 
-            if (auth != null)
-            {
-                auth.RefreshDate = expires;
-                auth.RefreshToken = sessionHash;
-            }
+            if (auth is null) throw new ApiOperationException(409, "account_conflict", "The account changed. Sign in again.");
+            auth.RefreshDate = expires;
+            auth.RefreshToken = sessionHash;
 
             return Task.CompletedTask;
         }

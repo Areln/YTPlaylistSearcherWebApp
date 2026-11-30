@@ -1,7 +1,7 @@
 <section aria-labelledby="recent-playlists-heading">
   <h2 id="recent-playlists-heading">Previously searched playlists</h2>
   <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Loading previously searched playlists"></mat-progress-bar>
-  <p *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
+  <p *ngIf="errorMessage" class="feedback error" role="alert">{{ errorMessage }}</p>
   <p *ngIf="!isLoading && !errorMessage && !playlists.length">No playlists have been searched yet.</p>
 
   <ul>

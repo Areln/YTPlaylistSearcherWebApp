@@ -7,8 +7,8 @@ namespace YTPlaylistSearcherWebApp.Repositories
 {
     public class PlaylistRepository : IPlaylistRepository
     {
-        public Task<Playlist> GetPlaylist(YTPSContext context, string playlistID, CancellationToken ct) =>
-            context.Playlists.Include(playlist => playlist.Playlistvideos)
+        public Task<Playlist> GetPlaylist(YTPSContext context, string playlistID, CancellationToken ct, bool track = true) =>
+            (track ? context.Playlists.AsTracking() : context.Playlists.AsNoTracking()).Include(playlist => playlist.Playlistvideos)
                 .ThenInclude(item => item.Video)
                 .FirstOrDefaultAsync(playlist => playlist.PlaylistId == playlistID, ct);
         public async Task<IEnumerable<PlaylistDTO>> GetPlaylists(YTPSContext context)
@@ -36,7 +36,9 @@ namespace YTPlaylistSearcherWebApp.Repositories
 
         public async Task<IEnumerable<Sharedpost>> GetSharedPosts(YTPSContext context)
         {
-            return context.Sharedposts.Include(x => x.User).OrderByDescending(x => x.CreatedDate).AsEnumerable();
+            return context.Sharedposts.Include(x => x.User)
+                .Where(post => post.Type != "playlist" || context.Playlists.Any(playlist => playlist.PlaylistId == post.Link))
+                .OrderByDescending(x => x.CreatedDate).AsEnumerable();
         }
 
         public async Task AddSharedPost(YTPSContext context, Sharedpost newPost)
@@ -98,7 +100,7 @@ namespace YTPlaylistSearcherWebApp.Repositories
 
     public interface IPlaylistRepository
     {
-        Task<Playlist> GetPlaylist(YTPSContext context, string playlistID, CancellationToken ct);
+        Task<Playlist> GetPlaylist(YTPSContext context, string playlistID, CancellationToken ct, bool track = true);
         Task<IEnumerable<PlaylistDTO>> GetPlaylists(YTPSContext context);
         Task<IEnumerable<Sharedpost>> GetSharedPosts(YTPSContext context);
         Task AddSharedPost(YTPSContext context, Sharedpost newPost);

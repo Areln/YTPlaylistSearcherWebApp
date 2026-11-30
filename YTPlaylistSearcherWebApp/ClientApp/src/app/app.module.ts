@@ -1,16 +1,22 @@
+import { MatDividerModule } from '@angular/material/divider';
+import { MatMenuModule } from '@angular/material/menu';
+import { AccountSettingsComponent } from './account-settings/account-settings.component';
 import { BrowserModule } from '@angular/platform-browser';
 import { NgModule } from '@angular/core';
 import { HTTP_INTERCEPTORS, HttpClientModule } from '@angular/common/http';
 import { RouterModule } from '@angular/router';
 
 import { AppComponent } from './app.component';
-import { NavMenuComponent } from './nav-menu/nav-menu.component';
+import { AppShellComponent } from './app-shell/app-shell.component';
+import { DialogModule } from '@angular/cdk/dialog';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { SharedModule } from './shared/shared.module';
 import { ScrollToTopComponent } from './scroll-to-top/scroll-to-top.component';
 import { PlaylistSearchComponent } from './playlist-search/playlist-search.component';
 import { PlaylistsViewComponent } from './playlists-view/playlists-view.component';
 import { LoginComponent } from './login/login.component';
+import { PlaylistNavigationComponent } from './my-playlists/playlist-navigation.component';
 import { MyPlaylistsComponent } from './my-playlists/my-playlists.component';
 import { HomeComponent } from './home/home.component';
 import { AuthGuard } from './AuthGuard';
@@ -27,7 +33,8 @@ import { ProfileComponent } from './profile/profile.component';
 @NgModule({
   declarations: [
     AppComponent,
-    NavMenuComponent,
+    AppShellComponent,
+    AccountSettingsComponent,
     HomeComponent,
     PlaylistSearchComponent,
     ScrollToTopComponent,
@@ -44,11 +51,21 @@ import { ProfileComponent } from './profile/profile.component';
     ProfileComponent
   ],
   imports: [
+    PlaylistNavigationComponent,
     BrowserModule,
     HttpClientModule,
     RouterModule.forRoot([
       { path: 'loggedout', component: LoginComponent },
-      { path: 'my-playlists', component: MyPlaylistsComponent, canActivate: [AuthGuard] },
+      { path: 'settings', component: AccountSettingsComponent, canActivate: [AuthGuard] },
+      {
+        matcher: segments => segments[0]?.path === 'my-playlists' && segments.length <= 2
+          ? { consumed: segments, posParams: segments[1] ? { playlistId: segments[1] } : undefined }
+          : null,
+        component: MyPlaylistsComponent,
+        canActivate: [AuthGuard],
+        canDeactivate: [(workspace: MyPlaylistsComponent, _, __, next) =>
+          workspace.canLeave(/^\/my-playlists(?:\/|\?|$)/.test(next.url))]
+      },
       { path: 'search/:id', component: PlaylistSearchComponent, pathMatch: 'full', canActivate: [AuthGuard] },
       { path: 'profile/:username', component: ProfileComponent, pathMatch: 'full', canActivate: [AuthGuard] },
       { path: 'search', component: PlaylistSearchComponent, pathMatch: 'full', canActivate: [AuthGuard] },
@@ -58,6 +75,10 @@ import { ProfileComponent } from './profile/profile.component';
 
     ]),
     BrowserAnimationsModule,
+    DialogModule,
+    MatTooltipModule,
+    MatMenuModule,
+    MatDividerModule,
     SharedModule,
   ],
   providers: [

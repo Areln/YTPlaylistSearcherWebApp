@@ -1,0 +1,76 @@
+:root {
+  color-scheme: light dark;
+  --canvas: light-dark(#f7f8fa, #101116);
+  --sidebar: light-dark(#f3f4f6, #15161c);
+  --surface: light-dark(#ffffff, #1b1d25);
+  --surface-raised: light-dark(#ffffff, #232631);
+  --surface-hover: light-dark(#f1f2f5, #232631);
+  --surface-selected: light-dark(#e9e9fd, #292b45);
+  --line: light-dark(#e3e5eb, #2b2e38);
+  --line-strong: light-dark(#788298, #697487);
+  --ink: light-dark(#20212a, #eeeff4);
+  --ink-secondary: light-dark(#596272, #969ba9);
+  --muted: light-dark(#626b7d, #a0a6b6);
+  --action: light-dark(#4f46e5, #6259ee);
+  --action-hover: light-dark(#4338ca, #665ef0);
+  --on-action: #ffffff;
+  --on-accent: light-dark(#ffffff, #1b2046);
+  --accent: light-dark(#4338ca, #a5b4fc);
+  --focus-ring: light-dark(#4338ca, #b8c1ff);
+  --disabled-bg: light-dark(#e9ebf0, #2b2e38);
+  --disabled-ink: light-dark(#687184, #a2a9bb);
+  --success: light-dark(#146346, #87dbad);
+  --success-surface: light-dark(#eaf7ef, #19342b);
+  --warning: light-dark(#814800, #ffc47c);
+  --warning-surface: light-dark(#fff3de, #3a2b1b);
+  --danger: light-dark(#a12538, #ffabb6);
+  --danger-surface: light-dark(#fceff1, #41232c);
+  --info: light-dark(#284b9f, #a9c7ff);
+  --info-surface: light-dark(#edf3ff, #25324e);
+  --overlay-scrim: light-dark(rgb(25 30 47 / 46%), rgb(4 6 12 / 68%));
+  --media-background: #101116;
+  --shadow: 0 2px 8px light-dark(rgb(32 33 42 / 7%), rgb(0 0 0 / 22%));
+
+  --ui-font: "DM Sans", "Segoe UI", sans-serif;
+  --type-page: 1.75rem;
+  --type-section: 1.1875rem;
+  --type-card: 1rem;
+  --type-body: .875rem;
+  --type-secondary: .8125rem;
+  --type-meta: .75rem;
+  --type-label: .875rem;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --line-heading: 1.25;
+  --line-body: 1.5;
+
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --radius-small: .25rem;
+  --radius: .5rem;
+  --radius-dialog: .75rem;
+  --header-height: 3.5rem;
+  --sidebar-width: 15rem;
+  --sidebar-collapsed-width: 4rem;
+  --row-height: 4rem;
+  --button-height: 2.25rem;
+  --input-height: 2.5rem;
+  --touch-height: 2.75rem;
+  --thumb-compact: 5rem;
+  --thumb-ratio: 16 / 9;
+  --content-width: 80rem;
+  --gutter: clamp(var(--space-4), 3vw, var(--space-6));
+}
+
+:root[data-appearance="light"] { color-scheme: light; }
+:root[data-appearance="dark"] { color-scheme: dark; }
+
+@media (pointer: coarse) {
+  :root { --button-height: var(--touch-height); --input-height: var(--touch-height); }
+}

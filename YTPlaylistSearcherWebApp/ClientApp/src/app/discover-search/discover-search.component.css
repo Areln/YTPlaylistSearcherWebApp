@@ -1,27 +1,20 @@
-.discover {
-  max-width: 1280px;
-  margin: auto;
-  padding: clamp(20px, 4vw, 40px) var(--gutter) 56px;
-}
+.discover { padding-bottom: var(--space-8); }
 
 .discover-header {
-  background: linear-gradient(120deg, #23173d, #57388e);
-  border-radius: 22px;
-  color: #fff;
-  padding: clamp(20px, 4vw, 40px);
-  box-shadow: var(--shadow);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-dialog);
+  padding: var(--gutter);
   margin-bottom: 24px;
 }
 
 h1 {
   margin: 0 0 8px;
-  font-size: clamp(2.15rem, 5vw, 3.7rem);
-  font-weight: 800;
-  line-height: 1.04;
-  letter-spacing: -.05em;
+  font-size: var(--type-page);
+  letter-spacing: -.025em;
 }
 
-.discover-header > p { margin: 0; color: #eee5ff; }
+.discover-header > p { margin: 0; color: var(--ink-secondary); }
 
 form {
   display: flex;
@@ -30,13 +23,10 @@ form {
   gap: 8px;
   margin-top: 20px;
   max-width: 730px;
-  padding: 8px;
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--ink);
+
 }
 
-form button { min-height: 48px; }
+form button { min-height: var(--button-height); }
 mat-form-field { flex: 1 1 230px; min-width: 0; }
 
 .results-heading {
@@ -48,7 +38,7 @@ mat-form-field { flex: 1 1 230px; min-width: 0; }
   margin-bottom: 14px;
 }
 
-h2 { margin: 0; font-size: 1.3rem; }
+h2 { margin: 0; font-size: var(--type-section); }
 .results-heading span, small { color: var(--muted); }
 
 .videos {
@@ -64,17 +54,18 @@ h2 { margin: 0; font-size: 1.3rem; }
   display: grid;
   align-content: start;
   width: 100%;
+  max-width: 20rem;
   height: 100%;
   overflow: hidden;
   text-align: left;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: inherit;
   padding: 0;
 }
 
-.video:hover { border-color: #b8a9dd; box-shadow: var(--shadow); }
+.video:hover { border-color: var(--line-strong); box-shadow: var(--shadow); }
 .video:hover strong { text-decoration: underline; }
 .video-copy { display: grid; gap: 4px; padding: 12px; overflow-wrap: anywhere; }
 .video-copy strong { line-height: 1.3; }
@@ -84,16 +75,11 @@ h2 { margin: 0; font-size: 1.3rem; }
   align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--muted);
 }
 
 .notice p { margin: 0; }
 
-@media (max-width: 540px) {
+@container (max-width: 540px) {
   mat-form-field { flex-basis: 100%; }
   form button { flex: 1; }
   .videos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

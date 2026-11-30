@@ -19,8 +19,8 @@
 .dialog-header h2 {
   margin: 0;
   padding: 0;
-  font-size: clamp(1.1rem, 3vw, 1.45rem);
-  font-weight: 800;
+  font-size: var(--type-section);
+  font-weight: var(--weight-semibold);
   line-height: 1.25;
 }
 .dialog-header h2::before { display: none; }
@@ -33,15 +33,15 @@ mat-dialog-content {
 }
 
 .player {
-  background: #19142b;
-  border-radius: 12px;
+  background: var(--media-background);
+  border-radius: var(--radius);
   overflow: hidden;
 }
 
 iframe {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--thumb-ratio);
   border: 0;
 }
 

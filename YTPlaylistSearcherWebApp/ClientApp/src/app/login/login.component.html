@@ -6,7 +6,7 @@
           [disabled]="isLoading" (click)="signInWithGoogle()">Continue with Google</button>
 
   <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Submitting account form"></mat-progress-bar>
-  <p *ngIf="errorMessage" role="alert" class="error">{{ errorMessage }}</p>
+  <p *ngIf="errorMessage" role="alert" class="feedback error">{{ errorMessage }}</p>
 
   <mat-accordion>
     <mat-expansion-panel [expanded]="true">
@@ -49,7 +49,7 @@
           <mat-label>Confirm password</mat-label>
           <input matInput type="password" autocomplete="new-password" formControlName="confirmPassword" required>
         </mat-form-field>
-        <p *ngIf="registerForm.hasError('passwordMismatch') && registerForm.controls.confirmPassword.touched" class="error" role="alert">
+        <p *ngIf="registerForm.hasError('passwordMismatch') && registerForm.controls.confirmPassword.touched" class="feedback error" role="alert">
           Passwords must match.
         </p>
         <button mat-flat-button type="submit" [disabled]="registerForm.invalid || isLoading">Create account</button>

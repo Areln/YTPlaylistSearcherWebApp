@@ -3,7 +3,7 @@ mat-expansion-panel {
   box-shadow: none;
 }
 
-mat-panel-title { font-weight: 800; }
+mat-panel-title { font-weight: var(--weight-semibold); }
 mat-panel-description { justify-content: flex-end; color: var(--muted); }
 
 form {
@@ -22,14 +22,14 @@ ul:empty { margin: 0; }
 
 li {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--canvas);
   padding: 10px 12px;
 }
 
 .comment-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; overflow-wrap: anywhere; }
 .comment-meta span, .empty { color: var(--muted); }
-.comment-meta span { font-size: .8rem; align-self: center; }
+.comment-meta span { font-size: var(--type-meta); align-self: center; }
 .comment-body { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .delete, .error, .load-error { color: var(--danger); }
 .load-error { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

@@ -1,0 +1,43 @@
+
+<h2 mat-dialog-title>{{ playlist ? 'Edit playlist' : 'Create playlist' }}</h2>
+<form (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content>
+    <p id="playlist-dialog-description">
+      @if (playlist) { Update the details for {{ playlist.title ?? 'Untitled playlist' }}. }
+      @else { Choose a name and who can view your new YouTube playlist. }
+    </p>
+    <label for="managed-edit-title">Playlist title</label>
+    <input id="managed-edit-title" name="title" class="ds-input" [(ngModel)]="title" maxlength="150"
+           required #name="ngModel" [readonly]="operation.busy" aria-describedby="playlist-title-error"
+           [attr.aria-invalid]="(attempted || name.touched) && !title.trim()">
+    @if ((attempted || name.touched) && !title.trim()) {
+      <p id="playlist-title-error" class="validation">Enter a playlist title.</p>
+    }
+    <label for="managed-description">Description <span class="secondary">(optional)</span></label>
+    <textarea id="managed-description" name="description" class="ds-input" [(ngModel)]="description"
+              maxlength="5000" rows="3" [readonly]="operation.busy"></textarea>
+    <fieldset [disabled]="operation.busy">
+      <legend>Visibility</legend>
+      @for (option of options; track option.value) {
+        <label class="option">
+          <input type="radio" name="visibility" [value]="option.value" [attr.value]="option.value" [(ngModel)]="visibility" required>
+          <span>{{ option.name }}<small>{{ option.detail }}</small></span>
+        </label>
+      }
+    </fieldset>
+    @if (attempted && !visibility) { <p class="validation">Choose a visibility option.</p> }
+    @if (data.error()) { <p class="feedback error" role="alert">{{ data.error() }}</p> }
+    @if (operation.busy) { <mat-progress-bar mode="indeterminate" aria-label="Working on playlist"></mat-progress-bar> }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [disabled]="operation.busy" (click)="operation.cancel()">Cancel</button>
+    @if (data.needsRefresh()) {
+      <button mat-flat-button type="button" [disabled]="operation.busy"
+              (click)="operation.submit(data.verify)">Refresh before retrying</button>
+    } @else {
+      <button mat-flat-button type="submit" [disabled]="operation.busy || (!!playlist && !changed)">
+        {{ playlist ? 'Save changes' : 'Create playlist' }}
+      </button>
+    }
+  </mat-dialog-actions>
+</form>

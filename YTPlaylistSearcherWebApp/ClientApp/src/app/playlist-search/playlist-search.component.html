@@ -15,13 +15,14 @@
 
   <div class="workspace">
     <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Loading playlist"></mat-progress-bar>
-    <p *ngIf="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
+    <p *ngIf="errorMessage" class="feedback error" role="alert">{{ errorMessage }}</p>
 
     <ng-container *ngIf="!playlist">
       <app-playlists-view (selectedPlaylist)="PlaylistSelected($event)" (sharedPlaylists)="SharePlaylist($event)"></app-playlists-view>
     </ng-container>
 
-    <p *ngIf="refreshWarning" role="status">{{ refreshWarning }}</p>
+    <p *ngIf="refreshWarning" class="feedback warning" role="status">{{ refreshWarning }}</p>
+    <p *ngIf="shareNotice" class="feedback" [class.warning]="shareFailed" [class.success]="!shareFailed" role="status">{{ shareNotice }}</p>
     <ng-container *ngIf="playlist as selected">
       <div class="playlist-header panel">
         <div>
@@ -30,7 +31,7 @@
         </div>
         <div class="playlist-actions">
           <button mat-button type="button" (click)="RefreshPlaylist()" [disabled]="isLoading">Refresh</button>
-          <button mat-button type="button" (click)="SharePlaylist(selected)">Share</button>
+          <button mat-button type="button" [disabled]="sharing.has('playlist:' + selected.id)" (click)="SharePlaylist(selected)">Share</button>
           <button mat-button type="button" (click)="DeselectPlaylist()" [disabled]="isLoading">Change playlist</button>
         </div>
       </div>
@@ -49,7 +50,7 @@
 
       <article *ngFor="let video of pagedVideos" class="video panel">
         <a class="video-link" [href]="'https://www.youtube.com/watch?v=' + video.videoID" target="_blank" rel="noopener noreferrer">
-          <img *ngIf="video.thumbnail" [src]="video.thumbnail" loading="lazy" alt="">
+          <app-thumbnail-preview [urls]="video.thumbnail ? [video.thumbnail] : []"></app-thumbnail-preview>
           <div>
             <h3>{{ video.title }}</h3>
             <p>{{ video.channelTitle }}</p>
@@ -57,7 +58,7 @@
           </div>
         </a>
         <div class="video-actions">
-          <button mat-button type="button" aria-label="Share video" (click)="CreateSharedPost('video', video.id)">
+          <button mat-button type="button" aria-label="Share video" [disabled]="sharing.has('video:' + video.id)" (click)="CreateSharedPost('video', video.id)">
             Share
           </button>
           <button mat-button type="button" aria-label="Open video details and comments" (click)="SelectVideo(video)">
@@ -81,4 +82,3 @@
     <app-shared-posts-feed [preview]="true"></app-shared-posts-feed>
   </aside>
 </section>
-<app-scroll-to-top></app-scroll-to-top>

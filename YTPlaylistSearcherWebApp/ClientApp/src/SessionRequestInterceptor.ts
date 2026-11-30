@@ -13,13 +13,13 @@ export class SessionRequestInterceptor implements HttpInterceptor {
 
     const safe = request.method === 'GET' || request.method === 'HEAD';
     const outgoing = safe ? request : request.clone({ setHeaders: { 'X-YTPS-Request': '1' } });
+    const path = url.pathname.toLowerCase();
+    const protectedRequest = path.startsWith('/playlist/') || path.startsWith('/youtube/') ||
+      path === '/google/link' || path === '/google/youtube';
+    const auth = protectedRequest ? this.injector.get(AuthGuard) : undefined;
+    const session = auth?.session();
     return next.handle(outgoing).pipe(catchError((error: HttpErrorResponse) => {
-      const path = url.pathname.toLowerCase();
-      if (error.status === 401 && (path.startsWith('/playlist/') || path.startsWith('/youtube/') ||
-          path === '/google/link' || path === '/google/youtube')) {
-        this.injector.get(AuthGuard).expireSession();
-      }
-
+      if (error.status === 401 && auth && auth.session() === session) auth.expireSession();
       return throwError(() => error);
     }));
   }

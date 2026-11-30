@@ -5,7 +5,8 @@
   </header>
 
   <mat-progress-bar *ngIf="isLoading" mode="indeterminate" aria-label="Loading shared items"></mat-progress-bar>
-  <p *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
+  <p *ngIf="errorMessage" class="feedback error" role="alert">{{ errorMessage }}</p>
+  <p *ngIf="actionError" class="feedback error" role="alert">{{ actionError }}</p>
   <p *ngIf="!isLoading && !errorMessage && !sharedPosts.length">No shared playlists or videos yet.</p>
 
   <ul>
@@ -22,7 +23,7 @@
         </a>
         <div class="post-footer">
           <p>Shared by <strong>{{ post.userName }}</strong><br>{{ post.sharedDate }}</p>
-          <button *ngIf="post.isOwned" type="button" (click)="DeletePost(post)" [attr.aria-label]="'Delete shared post ' + post.content">Delete</button>
+          <button class="action-destructive" *ngIf="post.isOwned" type="button" [disabled]="deleting.has(post.postID)" (click)="DeletePost(post)" [attr.aria-label]="'Delete shared post ' + post.content">Delete</button>
         </div>
       </li>
     }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, Inject, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 
 @Component({
@@ -9,12 +9,21 @@ import { DOCUMENT } from '@angular/common';
   styleUrls: ['./scroll-to-top.component.css']
 })
 export class ScrollToTopComponent {
+  readonly visible = signal(false);
+
   constructor(@Inject(DOCUMENT) private dom: Document) {
+    this.updateVisibility();
+  }
+
+  @HostListener('window:scroll')
+  updateVisibility() {
+    this.visible.set((this.dom.scrollingElement?.scrollTop ?? 0) >= 400);
   }
 
   scroll() {
-    this.dom.body.scrollTop = 0;
-    this.dom.documentElement.scrollTop = 0;
+    this.dom.getElementById('main-content')?.focus({ preventScroll: true });
+    (this.dom.scrollingElement ?? this.dom.documentElement).scrollTop = 0;
+    this.updateVisibility();
   }
 }
 

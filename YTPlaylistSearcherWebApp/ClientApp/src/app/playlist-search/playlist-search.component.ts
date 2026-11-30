@@ -1,4 +1,5 @@
-import { finalize } from 'rxjs';
+import { apiError } from '../services/api-error';
+import { finalize, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { FormBuilder, FormGroup } from '@angular/forms';
@@ -19,6 +20,10 @@ export class PlaylistSearchComponent {
 
   private readonly destroyRef = inject(DestroyRef);
   refreshWarning?: string;
+  shareNotice = '';
+  shareFailed = false;
+  readonly sharing = new Set<string>();
+  private loadSubscription?: Subscription;
   isLoading: boolean = false;
   errorMessage: string | null | undefined;
   loadPlaylistForm!: FormGroup;
@@ -51,11 +56,13 @@ export class PlaylistSearchComponent {
       searchInput: [''],
     });
 
-    if (this.defaultSearch != null && this.defaultSearch != '') {
-      this.PlaylistSubmit();
-    }
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const id = params.get('id');
+      this.loadSubscription?.unsubscribe();
+      this.DeselectPlaylist();
+      if (id) this.PlaylistSelected(id);
+    });
   }
-
   public getPlaylistLinkInput(): string {
     const input = this.loadPlaylistForm.controls.playlistLink.value?.trim() ?? '';
     if (/^[a-zA-Z0-9_-]+$/.test(input)) {
@@ -119,7 +126,7 @@ export class PlaylistSearchComponent {
     this.errorMessage = null;
     this.refreshWarning = undefined;
     this.isLoading = true;
-    request.pipe(
+    this.loadSubscription = request.pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.isLoading = false)
     ).subscribe({
@@ -129,7 +136,7 @@ export class PlaylistSearchComponent {
         this.ResultsSearch();
       },
       error: error => {
-        const details = typeof error?.error?.message === 'string' ? error.error.message : 'Try again.';
+        const details = apiError(error, 'Try again.').message;
         this.errorMessage = (refreshing ? 'Refresh failed. Showing the previously loaded playlist. ' : 'Could not load the playlist. ') + details;
       }
     });
@@ -137,6 +144,8 @@ export class PlaylistSearchComponent {
   public DeselectPlaylist() {
     this.ClearSearchString();
     this.playlist = null;
+    this.shareNotice = '';
+    this.shareFailed = false;
     this.refreshWarning = undefined;
     this.videosToDisplay = [];
     this.loadPlaylistForm.controls.playlistLink.patchValue('');
@@ -145,14 +154,30 @@ export class PlaylistSearchComponent {
 
   // TODO: Create Share component
   public CreateSharedPost(type: string, id: number) {
-    this._playlistService.CreateSharedPost({ type: type, contentID: id}).subscribe(result => { });
+    const key = type + ':' + id;
+    if (this.sharing.has(key)) return;
+    this.sharing.add(key);
+    this.shareNotice = '';
+    this.shareFailed = false;
+    this._playlistService.CreateSharedPost({ type, contentID: id }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.sharing.delete(key))
+    ).subscribe({
+      next: () => this.shareNotice = 'Shared.',
+      error: error => {
+        this.shareFailed = true;
+        const failure = apiError(error, 'Could not share this item.');
+        this.shareNotice = failure.code === 'network_error'
+          ? 'The item may have been shared. Check the feed before trying again.' : failure.message;
+      }
+    });
   }
-
   public SharePlaylist(playlist: PlaylistDTO) {
     this.CreateSharedPost("playlist", playlist.id);
   }
 
   public PlaylistSelected(playlistID: string) {
+    this.loadSubscription?.unsubscribe();
     this.loadPlaylistForm.controls.playlistLink.patchValue(playlistID);
     this.PlaylistSubmit();
   }

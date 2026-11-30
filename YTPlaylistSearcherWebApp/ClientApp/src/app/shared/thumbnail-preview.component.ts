@@ -15,10 +15,10 @@ import { Component, Input } from '@angular/core';
     :host { display: block; min-width: 0; }
     .preview {
       display: grid;
-      aspect-ratio: 16 / 9;
+      aspect-ratio: var(--thumb-ratio);
       overflow: hidden;
       border-radius: inherit;
-      background: var(--tint);
+      background: var(--surface-selected);
     }
     .mosaic { grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 2px; }
     .mosaic:has(img:nth-child(2):last-child) { grid-template-rows: minmax(0, 1fr); }

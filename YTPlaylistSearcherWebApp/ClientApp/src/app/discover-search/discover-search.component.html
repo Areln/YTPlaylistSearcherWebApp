@@ -16,7 +16,7 @@
   @if (isLoading) {
     <mat-progress-bar mode="indeterminate" aria-label="Searching videos"></mat-progress-bar>
   } @else if (errorMessage) {
-    <div class="notice" role="alert">
+    <div class="notice feedback error" role="alert">
       <p>{{ errorMessage }}</p>
       <button mat-button type="button" (click)="GetResults()">Retry</button>
     </div>
@@ -27,7 +27,7 @@
         <span aria-live="polite">{{ videos.length }} {{ videos.length === 1 ? 'video' : 'videos' }}</span>
       </header>
       @if (!videos.length) {
-        <p class="notice">No videos found. Try another title or channel.</p>
+        <p class="notice empty-state">No videos found. Try another title or channel.</p>
       }
       <ul class="videos">
         @for (video of videos; track video.id) {

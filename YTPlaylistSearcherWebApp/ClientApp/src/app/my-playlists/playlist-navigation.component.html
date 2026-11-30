@@ -1,0 +1,73 @@
+
+<nav aria-labelledby="managed-nav-title">
+  <header class="navigation-controls">
+    <div class="navigation-heading">
+      <h2 id="managed-nav-title">Your playlists</h2>
+      <button mat-button id="hide-playlist-panel" class="desktop-collapse" type="button"
+              aria-label="Collapse playlist navigation" (click)="collapse.emit()">Hide</button>
+    </div>
+    <button mat-flat-button id="managed-create" type="button" [disabled]="locked()" (click)="create.emit()">New playlist</button>
+    <div class="filter-row">
+      <input #field class="ds-input" id="playlist-filter" type="search" aria-label="Find playlist by name"
+             placeholder="Find playlist…" [ngModel]="filter()" (ngModelChange)="filterChange.emit($event)">
+      @if (filter()) {
+        <button mat-button type="button" (click)="clearFilter(field)">Clear</button>
+      }
+    </div>
+    <p class="loaded" aria-live="polite">
+      {{ playlists().length }} {{ complete() ? 'playlists' : 'playlists loaded' }}
+      @if (filter().trim()) {
+        · {{ matches().length }} matches{{ complete() ? '' : ' in loaded playlists' }}
+      }
+    </p>
+  </header>
+  <div class="navigation-list" [attr.aria-busy]="loading()">
+    @if (loading() && !playlists().length) {
+      <p role="status">Loading your playlists…</p>
+    }
+    @if (!matches().length && !loading() && !error()) {
+      @if (filter().trim()) {
+        <p>{{ complete() ? 'No playlists match your filter.' : 'No loaded playlists match your filter.' }}</p>
+      } @else if (complete()) {
+        <p>You haven’t created any playlists yet.</p>
+      }
+    }
+    <ul>
+      @for (playlist of matches(); track playlist.playlistId) {
+        <li>
+          <button class="playlist" type="button" [disabled]="locked()"
+                  [matTooltip]="title(playlist)" [matTooltipDisabled]="title(playlist).length < 22"
+                  [attr.aria-current]="selectedId() === playlist.playlistId ? 'page' : null"
+                  (click)="selectPlaylist.emit(playlist.playlistId)">
+            <app-thumbnail-preview aria-hidden="true"
+              [urls]="[playlist.thumbnails.medium?.url ?? playlist.thumbnails.default?.url ?? '']"></app-thumbnail-preview>
+            <span class="row-details">
+              <strong>{{ title(playlist) }}</strong>
+              <small>
+                {{ (playlist.visibility | titlecase) ?? 'Visibility unavailable' }}
+                @if (playlist.videoCount !== null) {
+                  · {{ playlist.videoCount }} {{ playlist.videoCount === 1 ? 'video' : 'videos' }}
+                }
+              </small>
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+    @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
+    @if (paginationIssue()) {
+      <p class="feedback warning" role="status">The playlist list is incomplete.</p>
+    }
+  </div>
+  @if (more() || paginationIssue() || error()) {
+    <footer>
+      @if (more()) {
+        <button mat-button type="button" [disabled]="loading() || locked()" (click)="loadMore.emit()">
+          {{ loading() ? 'Loading playlists…' : error() ? 'Retry loading more' : 'Load more playlists' }}
+        </button>
+      } @else {
+        <button mat-button type="button" [disabled]="loading() || locked()" (click)="retry.emit()">Reload playlists</button>
+      }
+    </footer>
+  }
+</nav>

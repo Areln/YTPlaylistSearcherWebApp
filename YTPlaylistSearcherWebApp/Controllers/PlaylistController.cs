@@ -60,21 +60,25 @@ namespace YTPlaylistSearcherWebApp.Controllers
                     load.Playlist.RefreshWarning = "Showing cached results. " + message;
                     return Ok(load.Playlist);
                 }
-                return StatusCode(status, new { message, reference });
+                return ApiErrors.Result(HttpContext, status, FailureCode(result), message);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 _logger.LogInformation("Public playlist {Operation} was cancelled. Reference {Reference}.", mode, reference);
                 return StatusCode(499);
             }
-            catch (Exception error)
-            {
-                _logger.LogError("Public playlist {Operation} failed with {ErrorType}. Reference {Reference}.",
-                    mode, error.GetType().Name, reference);
-                return StatusCode(500, new { message = "The app could not load the playlist. Try again.", reference });
-            }
         }
 
+        private static string FailureCode(PublicPlaylistResult result) => result.Outcome switch
+        {
+            PlaylistRetrievalOutcome.Incomplete => "playlist_incomplete",
+            PlaylistRetrievalOutcome.InvalidIdentifier => "validation_failed",
+            PlaylistRetrievalOutcome.Inaccessible => "playlist_not_found",
+            PlaylistRetrievalOutcome.QuotaExceeded => "youtube_quota_exceeded",
+            PlaylistRetrievalOutcome.RateLimited => "rate_limited",
+            PlaylistRetrievalOutcome.InvalidResponse => "upstream_invalid_response",
+            _ => "upstream_unavailable"
+        };
         private static (int Status, string Message) DescribeFailure(PublicPlaylistResult result)
         {
             var (status, message) = (result.FailureCause ?? result.Outcome) switch
@@ -93,128 +97,58 @@ namespace YTPlaylistSearcherWebApp.Controllers
                 ? (status, "The playlist retrieval was incomplete. " + message)
                 : (status, message);
         }
+        private int UserId => int.Parse(User.FindFirstValue(ClaimTypes.Upn), System.Globalization.CultureInfo.InvariantCulture);
+        private IActionResult Invalid(string message) => ApiErrors.Result(HttpContext, 400, "validation_failed", message);
+
         [HttpGet("GetPlaylists"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
-        public async Task<IActionResult> GetPlaylists()
-        {
-            try
-            {
-                var playlistDto = await _playlistService.GetPlaylists(_context);
-                return Ok(playlistDto);
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "GetPlaylists");
-                return BadRequest(e.Message + " " + e.InnerException);
-            }
-        }
+        public async Task<IActionResult> GetPlaylists() => Ok(await _playlistService.GetPlaylists(_context));
 
         [HttpGet("GetSharedPosts"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
-        public async Task<IActionResult> GetSharedPosts()
-        {
-            try
-            {
-                var username = User.Identity.Name;
-                var playlistDto = await _playlistService.GetSharedPosts(_context, username);
-                return Ok(playlistDto);
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "GetSharedPosts");
-                return BadRequest(e.Message + " " + e.InnerException);
-            }
-        }
+        public async Task<IActionResult> GetSharedPosts() => Ok(await _playlistService.GetSharedPosts(_context, UserId));
 
         [HttpPost("CreateSharedPost"), Authorize(Roles = "Admin, Trusted, Standard")]
-        public async Task<IActionResult> CreateSharedPost([FromBody] CreateSharedPostModel sharedPostModel)
+        public async Task<IActionResult> CreateSharedPost(CreateSharedPostModel input, CancellationToken ct)
         {
-            try
-            {
-                sharedPostModel.UserName = User.FindFirst(ClaimTypes.Name).Value;
-                var postID = await _playlistService.CreateSharedPost(_context, sharedPostModel);
-                return Ok(postID);
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "GetSharedPosts");
-                return BadRequest(e.Message + " " + e.InnerException);
-            }
+            if (input.ContentID <= 0 || input.Type is not ("playlist" or "video"))
+                return Invalid("Select a valid playlist or video to share.");
+            return Ok(await _playlistService.CreateSharedPost(_context, input, UserId, ct));
         }
 
         [HttpPost("DeletePost"), Authorize(Roles = "Admin, Trusted, Standard")]
-        public async Task<IActionResult> DeletePost([FromBody] int id)
+        public async Task<IActionResult> DeletePost([FromBody] int id, CancellationToken ct)
         {
-            try
-            {
-                var username = User.Identity.Name;
-                var wasDeleted = await _playlistService.DeletePost(_context, id, username);
-                return Ok(wasDeleted);
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "GetSharedPosts");
-                return BadRequest(e.Message + " " + e.InnerException);
-            }
+            if (id <= 0) return Invalid("Select a valid post.");
+            return await _playlistService.DeletePost(_context, id, UserId, ct)
+                ? Ok(true) : ApiErrors.Result(HttpContext, 404);
         }
 
         [HttpPost("SearchVideos"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
-        public async Task<IActionResult> SearchVideos([FromBody] AdvancedSearchRequestDTO searchRequest)
-        {
-            try
-            {
-                var searchResults = await _playlistService.SearchVideos(_context, searchRequest);
-                return Ok(searchResults);
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "SearchVideos");
-                return BadRequest(e.Message + " " + e.InnerException);
-            }
-        }
+        public async Task<IActionResult> SearchVideos(AdvancedSearchRequestDTO searchRequest) =>
+            Ok(await _playlistService.SearchVideos(_context, searchRequest));
 
         [HttpGet("GetVideoComments/{videoID}"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
         public async Task<IActionResult> GetVideoDetails(int videoID)
         {
-            try
-            {
-                var videoComments = await _playlistService.GetVideoComments(_context, videoID, User.FindFirst(ClaimTypes.Upn).Value);
-                return Ok(videoComments);
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "GetVideoComments");
-                return BadRequest(e.Message + " " + e.InnerException);
-            }
+            if (videoID <= 0) return Invalid("Select a valid video.");
+            return Ok(await _playlistService.GetVideoComments(_context, videoID, UserId));
         }
 
         [HttpPost("CreateComment"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
-        public async Task<IActionResult> CreateComment([FromBody] VideoCommentDTO newComment)
+        public async Task<IActionResult> CreateComment(VideoCommentDTO input, CancellationToken ct)
         {
-            try
-            {
-                newComment.User = new UserDTO { UserID = int.Parse(User.FindFirst(ClaimTypes.Upn).Value) };
-                await _playlistService.CreateComment(_context, newComment);
-                return Ok();
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "GetVideoComments");
-                return BadRequest(e.Message + " " + e.InnerException);
-            }
+            var comment = input.Comment?.Trim();
+            if (input.VideoId <= 0 || string.IsNullOrEmpty(comment) || comment.Length > 500)
+                return Invalid("Select a valid video and enter a comment of 1–500 characters.");
+            await _playlistService.CreateComment(_context, input.VideoId, comment, UserId, ct);
+            return Ok();
         }
 
         [HttpPost("DeleteComment"), Authorize(Roles = "Admin, Trusted, Standard, Guest")]
-        public async Task<IActionResult> DeleteComment([FromBody] VideoCommentDTO newComment)
+        public async Task<IActionResult> DeleteComment(VideoCommentDTO input, CancellationToken ct)
         {
-            try
-            {
-                await _playlistService.DeleteComment(_context, newComment, int.Parse(User.FindFirst(ClaimTypes.Upn).Value));
-                return Ok();
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "GetVideoComments");
-                return BadRequest(e.Message + " " + e.InnerException);
-            }
+            if (input.Id <= 0) return Invalid("Select a valid comment.");
+            return await _playlistService.DeleteComment(_context, input.Id, UserId, ct)
+                ? Ok() : ApiErrors.Result(HttpContext, 404);
         }
     }
 }

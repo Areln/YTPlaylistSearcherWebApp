@@ -1,3 +1,4 @@
+import { apiError } from '../services/api-error';
 import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -46,7 +47,9 @@ export class LoginComponent implements OnInit {
 
   async ngOnInit() {
     const status = this.route.snapshot.queryParamMap.get('google');
-    if (status === 'link-required') {
+    if (this.route.snapshot.queryParamMap.get('reason') === 'session-expired') {
+      this.errorMessage = 'Your session expired. Sign in again to continue.';
+    } else if (status === 'link-required') {
       this.errorMessage = 'Sign in with your existing account, then link Google from My Playlists.';
     } else if (status) {
       this.errorMessage = 'Google sign-in did not finish. Try again.';
@@ -64,8 +67,8 @@ export class LoginComponent implements OnInit {
     this.errorMessage = null;
     try {
       await this.youtube.authorize('signin');
-    } catch {
-      this.errorMessage = 'Could not start Google sign-in. Try again.';
+    } catch (error) {
+      this.errorMessage = apiError(error, 'Could not start Google sign-in. Try again.').message;
       this.isLoading = false;
     }
   }
@@ -81,9 +84,9 @@ export class LoginComponent implements OnInit {
       Password: this.loginForm.controls.password.value
     }).subscribe({
       next: response => this.onAuthenticated(response),
-      error: () => {
+      error: error => {
         this.isLoading = false;
-        this.errorMessage = 'Could not sign in. Check your email and password and try again.';
+        this.errorMessage = apiError(error, 'Could not sign in. Check your email and password and try again.').message;
       }
     });
   }
@@ -100,9 +103,9 @@ export class LoginComponent implements OnInit {
       Password: this.registerForm.controls.password.value
     }).subscribe({
       next: response => this.onAuthenticated(response),
-      error: () => {
+      error: error => {
         this.isLoading = false;
-        this.errorMessage = 'Could not create the account. Check your details and try again.';
+        this.errorMessage = apiError(error, 'Could not create the account. Check your details and try again.').message;
       }
     });
   }

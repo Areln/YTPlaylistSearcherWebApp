@@ -1,0 +1,106 @@
+<section class="settings">
+  <header><h1>Account settings</h1></header>
+  <nav class="sections" aria-label="Account settings sections">
+    <a routerLink="/settings" [attr.aria-current]="section() === 'account' ? 'page' : null">Account</a>
+    <a routerLink="/settings" [queryParams]="{section: 'connections'}"
+       [attr.aria-current]="section() === 'connections' ? 'page' : null">Connections</a>
+    <a routerLink="/settings" [queryParams]="{section: 'appearance'}"
+       [attr.aria-current]="section() === 'appearance' ? 'page' : null">Appearance</a>
+  </nav>
+
+  @switch (section()) {
+    @case ('account') {
+      <section class="setting-panel" aria-labelledby="account-heading">
+        <h2 id="account-heading">Application account</h2>
+        <dl><dt>Username</dt><dd>{{ session()?.userName }}</dd></dl>
+      </section>
+    }
+    @case ('connections') {
+      @let state = connections.state();
+      @if (connectionNotice(callback(), state); as notice) {
+        <p class="feedback" [class.success]="notice.tone === 'success'" [class.warning]="notice.tone === 'warning'" role="status">{{ notice.text }}</p>
+      }
+      @if (disconnected()) {
+        <p class="feedback success" role="status">YouTube disconnected from this app.</p>
+      }
+      @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
+      @if (state.kind === 'loading' || state.kind === 'idle' || connections.busy()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Checking or updating connections"></mat-progress-bar>
+      }
+      @if (state.kind === 'error') {
+        <div class="feedback error" role="alert">
+          <p>Connection status is unavailable. {{ state.message }}</p>
+          <button mat-stroked-button type="button" (click)="connections.load(true)">Retry status check</button>
+        </div>
+      }
+      @if (state.kind === 'ready' && !state.status.enabled) {
+        <p class="feedback" role="status">Google and YouTube connections are unavailable.</p>
+      }
+      @if (state.kind === 'ready' && state.refreshError) {
+        <div class="feedback warning" role="status">{{ state.refreshError }}
+          <button mat-button type="button" (click)="connections.load(true)" [disabled]="connections.busy()">Retry status check</button>
+        </div>
+      }
+
+      <section class="setting-panel connection-panel" aria-labelledby="google-heading">
+        <span class="service-mark" aria-hidden="true">G</span>
+        <div>
+          <h2 id="google-heading">Google sign-in</h2>
+          <p>Link a Google identity as another way to sign in to this app.</p>
+          @if (state.kind === 'ready' && state.status.enabled) {
+            <span class="status-label">{{ state.status.linked ? 'Linked for sign-in' : 'Not linked' }}</span>
+          }
+        </div>
+        @if (state.kind === 'ready' && state.status.enabled && !state.status.linked) {
+          <button mat-stroked-button type="button" (click)="authorize('link')" [disabled]="connections.busy()">Link Google sign-in</button>
+        }
+      </section>
+
+      <section class="setting-panel connection-panel" aria-labelledby="youtube-heading">
+        <span class="service-mark" aria-hidden="true">▶</span>
+        <div>
+          <h2 id="youtube-heading">YouTube playlist access</h2>
+          <p>Optional permission to manage playlists you own. Your app sign-in and public playlist search work independently.</p>
+          @if (state.kind === 'ready' && state.status.enabled) {
+            <span class="status-label">{{ state.status.connected ? 'Authorization saved' : 'Not connected' }}</span>
+            @if (state.status.connected) { <p>Open My Playlists to use your saved authorization.</p> }
+          }
+        </div>
+        @if (state.kind === 'ready' && state.status.enabled) {
+          <div class="actions">
+            <button mat-flat-button type="button" (click)="authorize('youtube')" [disabled]="connections.busy()">
+              {{ state.status.connected ? 'Reconnect YouTube' : 'Connect YouTube' }}
+            </button>
+            @if (state.status.connected) {
+              <button mat-button class="action-destructive" type="button" (click)="confirmDisconnect()"
+                      [disabled]="connections.busy() || confirming()">Disconnect</button>
+            }
+          </div>
+        }
+      </section>
+    }
+    @case ('appearance') {
+      <section class="setting-panel" aria-labelledby="appearance-heading">
+        <h2 id="appearance-heading">Appearance</h2>
+        <p>Choose a theme for this browser. System follows your device setting.</p>
+        <label class="appearance-field">Theme
+          <select class="ds-input" #theme [value]="appearance.preference()" (change)="appearance.setPreference(theme.value)">
+            <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+          </select>
+        </label>
+      </section>
+    }
+  }
+</section>
+
+<ng-template #disconnectConfirmation>
+  <h2 mat-dialog-title id="disconnect-youtube-title">Disconnect YouTube?</h2>
+  <mat-dialog-content>
+    <p>This removes the authorization saved by this app. Reconnect to manage your YouTube playlists again.</p>
+    <p>Your YouTube playlists and videos, application account, and linked Google sign-in will be kept. To revoke permission in Google, use your Google Account connections.</p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [mat-dialog-close]="false">Cancel</button>
+    <button mat-button class="action-destructive" type="button" [mat-dialog-close]="true">Disconnect YouTube</button>
+  </mat-dialog-actions>
+</ng-template>

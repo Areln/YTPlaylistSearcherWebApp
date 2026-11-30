@@ -1,0 +1,75 @@
+@use '@angular/material' as mat;
+
+:root {
+  @include mat.theme((
+    color: (theme-type: color-scheme, primary: mat.$violet-palette),
+    typography: (plain-family: ("DM Sans", "Segoe UI", sans-serif)),
+    density: 0
+  ));
+
+  @include mat.theme-overrides((
+    primary: var(--accent),
+    on-primary: var(--on-accent),
+    primary-container: var(--surface-selected),
+    on-primary-container: var(--accent),
+    secondary-container: var(--surface-selected),
+    on-secondary-container: var(--accent),
+    surface: var(--surface),
+    surface-dim: var(--canvas),
+    surface-bright: var(--surface-raised),
+    surface-container-lowest: var(--canvas),
+    surface-container-low: var(--surface),
+    surface-container: var(--surface-raised),
+    surface-container-high: var(--surface-raised),
+    surface-container-highest: var(--surface-hover),
+    on-surface: var(--ink),
+    on-surface-variant: var(--ink-secondary),
+    outline: var(--line-strong),
+    outline-variant: var(--line),
+    error: var(--danger),
+    error-container: var(--danger-surface),
+    on-error-container: var(--danger),
+    inverse-surface: var(--ink),
+    inverse-on-surface: var(--surface),
+    inverse-primary: var(--surface-selected),
+    corner-full: var(--radius),
+    corner-large: var(--radius-dialog),
+    body-large: 400 .875rem/1.5 var(--ui-font),
+    body-medium: 400 .875rem/1.5 var(--ui-font),
+    body-small: 400 .8125rem/1.5 var(--ui-font),
+    label-large: 600 .875rem/1.25 var(--ui-font)
+  ));
+
+  @include mat.button-overrides((
+    filled-container-color: var(--action),
+    filled-label-text-color: var(--on-action),
+    filled-container-height: var(--button-height),
+    filled-container-shape: var(--radius),
+    filled-disabled-container-color: var(--disabled-bg),
+    filled-disabled-label-text-color: var(--disabled-ink),
+    outlined-container-height: var(--button-height),
+    outlined-container-shape: var(--radius),
+    outlined-label-text-color: var(--ink),
+    text-container-height: var(--button-height),
+    text-container-shape: var(--radius),
+    text-label-text-color: var(--accent)
+  ));
+  @include mat.form-field-overrides((
+    container-height: var(--input-height),
+    container-vertical-padding: var(--space-2),
+    outlined-container-shape: var(--radius),
+    outlined-focus-outline-color: var(--focus-ring)
+  ));
+  @include mat.dialog-overrides((
+    container-color: var(--surface-raised),
+    container-shape: var(--radius-dialog),
+    subhead-color: var(--ink),
+    supporting-text-color: var(--ink-secondary)
+  ));
+  @include mat.expansion-overrides((container-background-color: var(--surface)));
+  @include mat.paginator-overrides((container-background-color: var(--surface)));
+}
+
+.action-destructive {
+  @include mat.button-overrides((text-label-text-color: var(--danger), text-state-layer-color: var(--danger)));
+}

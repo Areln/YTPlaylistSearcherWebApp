@@ -1,0 +1,30 @@
+
+<h2 mat-dialog-title>Delete playlist?</h2>
+<mat-dialog-content>
+  <div class="target">
+    <strong>{{ data.playlist.title ?? 'Untitled playlist' }}</strong>
+    <p class="secondary">
+      {{ data.playlist.visibility ?? 'Visibility unavailable' }}
+      @if (data.playlist.videoCount !== null) {
+        · {{ data.playlist.videoCount }} {{ data.playlist.videoCount === 1 ? 'video' : 'videos' }}
+      }
+    </p>
+  </div>
+  <p id="playlist-dialog-description">This removes the playlist from your YouTube account. The individual videos stay on YouTube. You can’t undo this in the app.</p>
+  <label class="option">
+    <input type="checkbox" [(ngModel)]="acknowledged" [disabled]="operation.busy || data.needsRefresh()">
+    <span>I understand that this deletes the playlist.</span>
+  </label>
+  @if (verificationMessage && !data.error()) { <p role="status">{{ verificationMessage }}</p> }
+  @if (data.error()) { <p class="feedback error" role="alert">{{ data.error() }}</p> }
+  @if (operation.busy) { <mat-progress-bar mode="indeterminate" aria-label="Working on playlist"></mat-progress-bar> }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" [disabled]="operation.busy" (click)="operation.cancel()">Cancel</button>
+  @if (data.needsRefresh()) {
+    <button mat-flat-button type="button" [disabled]="operation.busy" (click)="verify()">Verify playlist</button>
+  } @else {
+    <button mat-stroked-button class="action-destructive" type="button"
+            [disabled]="!acknowledged || operation.busy" (click)="submit()">Delete playlist</button>
+  }
+</mat-dialog-actions>

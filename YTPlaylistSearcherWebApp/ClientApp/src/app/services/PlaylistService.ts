@@ -28,11 +28,11 @@ export class PlaylistService {
   }
 
   GetPlaylist(id: string) {
-    return this.http.get<PlaylistDTO>(this.baseUrl + 'playlist/GetPlaylist?playlistID=' + id);
+    return this.http.get<PlaylistDTO>(this.baseUrl + 'playlist/GetPlaylist', { params: { playlistID: id } });
   }
 
   RefreshPlaylist(id: string) {
-    return this.http.post<PlaylistDTO>(this.baseUrl + 'playlist/RefreshPlaylist?playlistID=' + id, {});
+    return this.http.post<PlaylistDTO>(this.baseUrl + 'playlist/RefreshPlaylist', {}, { params: { playlistID: id } });
   }
 
   GetPlaylists() {
