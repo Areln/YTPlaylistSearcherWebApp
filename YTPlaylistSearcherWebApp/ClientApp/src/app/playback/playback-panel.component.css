@@ -1,0 +1,35 @@
+:host { display: block; min-width: 0; background: var(--surface); border-inline-start: 1px solid var(--line); }
+aside { position: relative; padding: var(--space-3); }
+header, .controls { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+header { justify-content: space-between; margin-bottom: var(--space-2); }
+h2 { font-size: var(--type-section); margin: 0; }
+.information { display: grid; gap: var(--space-1); padding-block: var(--space-2); overflow-wrap: anywhere; }
+.information p { margin: 0; }
+.information span, .privacy-link { color: var(--ink-secondary); font-size: var(--type-secondary); }
+.resize { position: absolute; top: var(--space-2); bottom: var(--space-2); left: 0; width: 8px; z-index: 1; cursor: col-resize; touch-action: none; }
+.resize:hover, .resize:focus-visible { background: var(--surface-selected); }
+.seek { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.seek input { flex: 1 1 6rem; min-width: 0; }
+.controls label { font-size: var(--type-secondary); }
+@media (max-width: 1099px) {
+  .resize { display: none; }
+  app-youtube-player-host { max-width: 512px; }
+  .information { padding-block: var(--space-1); }
+}
+.queue { border-top: 1px solid var(--line); margin-top: var(--space-3); padding-top: var(--space-2); }
+.queue h3 { font-size: var(--type-card); margin: 0; }
+.queue p { margin: var(--space-2) 0; }
+.queue select { max-width: 100%; }
+.queue summary { cursor: pointer; padding-block: var(--space-2); }
+.queue-list { margin: 0; padding: 0; list-style: none; overflow-y: auto; max-height: clamp(9rem, 26dvh, 18rem); overscroll-behavior: contain; }
+.queue-entry { width: 100%; display: grid; grid-template-columns: 3ch 56px minmax(0, 1fr); align-items: center; gap: var(--space-2); text-align: start;
+  border: 0; background: transparent; color: var(--ink); padding: var(--space-2); border-bottom: 1px solid var(--line); min-height: var(--touch-height); }
+.queue-entry[aria-current="true"] { background: var(--surface-selected); }
+.queue-entry:hover:not(:disabled) { background: var(--surface-hover); }
+.queue-label { min-width: 0; }
+.queue-label strong, .queue-label small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue-label small { color: var(--ink-secondary); }
+@media (min-width: 1100px) and (max-height: 920px) {
+  :host { max-height: calc(100dvh - var(--header-height) - 8px); overflow-y: auto; }
+}
+.queue-edit { display: flex; flex-wrap: wrap; gap: 2px; padding-inline-start: var(--space-2); }

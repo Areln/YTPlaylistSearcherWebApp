@@ -1,5 +1,6 @@
+import { playbackVideo } from '../../playback/playback-actions.component';
 import { ChangeDetectionStrategy, Component, Inject } from '@angular/core';
-import { MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { VideoDTO } from '../../DTOs/PlaylistDTO';
 
 @Component({
@@ -11,12 +12,12 @@ import { VideoDTO } from '../../DTOs/PlaylistDTO';
 })
 export class DiscoverSearchDetailsComponent {
 
-  readonly embedUrl: string;
   readonly watchUrl: string;
+  readonly playbackVideo = playbackVideo;
+  closeForPlayback() { this.dialog.close(); }
 
-  constructor(@Inject(MAT_DIALOG_DATA) public data: VideoDTO) {
+  constructor(@Inject(MAT_DIALOG_DATA) public data: VideoDTO, private readonly dialog: MatDialogRef<DiscoverSearchDetailsComponent>) {
     const id = encodeURIComponent(data.videoID);
-    this.embedUrl = 'https://www.youtube-nocookie.com/embed/' + id;
     this.watchUrl = 'https://www.youtube.com/watch?v=' + id;
   }
 }

@@ -1,6 +1,7 @@
 <a href="#main-content" class="skip-link" (click)="skipToMain($event, mainContent)">Skip to main content</a>
 
-<div class="shell" [class.authenticated]="authenticated()" [class.collapsed]="collapsed()">
+<div class="shell" [class.authenticated]="authenticated()" [class.collapsed]="collapsed()"
+     [class.with-playback]="authenticated() && (playback.video() || playback.queue.playlist())" [style.--playback-width.px]="playbackPanelWidth()">
   @if (authenticated()) {
     <aside class="desktop-sidebar">
       <a class="brand" routerLink="/" aria-label="Playlist Search home">
@@ -53,10 +54,16 @@
     </div>
   </header>
 
+  @if (authenticated() && (playback.video() || playback.queue.playlist())) {
+    @defer {
+      <app-playback-panel [collapsed]="collapsed()" (widthChanged)="resizePlayback($event)" (closed)="closePlayback()" />
+    }
+  }
   <main id="main-content" #mainContent tabindex="-1">
     @if (authenticated() && logoutError()) {
       <p class="feedback error" role="alert">{{ logoutError() }}</p>
     }
+    @if (authenticated()) { <app-queue-export-progress /> }
     <ng-content></ng-content>
   </main>
 </div>

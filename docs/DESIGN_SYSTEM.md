@@ -117,3 +117,31 @@ Use the existing indigo selected surface, compact cover and row thumbnails, and 
 ## Playlist dialogs and header actions
 
 Group playlist actions in a wrapping row with indigo for Add video and a compact overflow trigger. Separate Delete playlist from refresh with a menu divider. Use theme-aware Material surfaces, scrollable dialog content, labeled visibility radio choices, an accessible destructive acknowledgment and visible focus. Restore focus to the invoking control on cancel. After a confirmed deletion, route to the overview and focus the playlist filter on narrow layouts.
+
+## Managed video presentation (Milestone 3.3)
+
+Use border-separated rows, 96 × 54px desktop thumbnails and smaller mobile thumbnails. Reveal dates according to content width.
+
+## Within-playlist search (Milestone 4.1)
+
+Group the search field, sort selector, filter popover and counts above the managed table using existing tokens. Keep the toolbar sticky in roomy layouts and allow wraps at narrower widths.
+
+## Personal library (Milestone 4.2)
+
+Reuse the managed video table and within-playlist search controls. The All Videos route uses the main content area with responsive membership expansion and no second playlist panel.
+
+## Persistent playback (Milestone 4.5.1)
+
+The player docks with its own 512px default desktop region, adjustable from 380px to 720px subject to workspace width. Stack on smaller screens and preserve the official iframe minimum size. [Playback architecture](PLAYBACK_ARCHITECTURE.md)
+
+## Playlist playback queues (Milestone 4.5.2)
+
+Show compact occurrence rows below the player using indigo for selection and an explicit current-entry label. Bound the independent queue scroll region.
+
+## Application-wide playback (Milestone 4.5.3)
+
+Shared playback menus use Material menu buttons and theme tokens. Keep playback feedback local to the action and use existing status styles for Playing and Paused. Queue controls use the panel action styles and CDK drag-and-drop with a queue boundary. Keep keyboard Move earlier, Move later and Remove available alongside pointer controls.
+
+## Playback stability and queue export (Milestone 4.5.4)
+
+The desktop Material overlay wrapper reserves the docked player width. The dark backdrop uses the existing scrim token over the workspace while retaining its full pointer-blocking surface. Queue export reuses playlist form fields, indigo actions and existing panel and feedback tokens. Progress announcements use a polite live region.

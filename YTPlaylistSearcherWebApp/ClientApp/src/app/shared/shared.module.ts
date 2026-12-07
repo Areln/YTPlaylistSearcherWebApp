@@ -1,3 +1,4 @@
+import { PlaybackActionsComponent, PlaybackResultsComponent } from '../playback/playback-actions.component';
 import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -15,8 +16,9 @@ import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatDialogModule } from '@angular/material/dialog';
 
 @NgModule({
-  imports: [ThumbnailPreviewComponent],
+  imports: [ThumbnailPreviewComponent, PlaybackActionsComponent, PlaybackResultsComponent],
   exports: [
+    PlaybackActionsComponent, PlaybackResultsComponent,
     CommonModule,
     FormsModule,
     MatProgressBarModule,

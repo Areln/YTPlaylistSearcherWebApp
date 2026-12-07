@@ -1,3 +1,8 @@
+import { PlaybackService } from '../playback/playback.service';
+import { PersonalLibraryService } from './personal-library.service';
+import { defaultVideoCriteria, hasVideoCriteria, invalidVideoRange, VideoCriteria, videoResults } from './managed-video-view';
+import { ManagedVideoDialogComponent, ManagedVideoDialogData } from './managed-video-dialog.component';
+import { loadedVideoCount } from './managed-video';
 
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, HostListener, Injector, OnDestroy, OnInit, ElementRef, ViewChild } from '@angular/core';
@@ -7,7 +12,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AuthGuard, BrowserSession } from '../AuthGuard';
 import { apiError } from '../services/api-error';
 import { ConnectionStateService, connectionNotice } from '../services/connection-state.service';
-import { ManagedCollection, ManagedPlaylist, ManagedPlaylistItem } from '../services/managed-playlist';
+import { ManagedCollection, ManagedPlaylist, ManagedPlaylistItem, managedContinuationLimit } from '../services/managed-playlist';
 import { PlaylistEdit, YouTubeService } from '../services/youtube.service';
 import { clampPanelWidth, readPanelWidth } from './playlist-panel-width';
 
@@ -26,7 +31,90 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
   private destroyed = false;
   private session?: BrowserSession | null;
   private selectionVersion = 0;
+  get queueReadingSelection() {
+    return this.playback?.queue.phase() === 'loading' && this.playback.queue.playlist()?.playlistId === this.selected?.playlistId;
+  }
+
+  startPlaylistPlayback(shuffle: boolean, itemId?: string) {
+    const playlist = this.selected;
+    if (!playlist || this.loadingItems || this.busy || this.needsRefresh) return;
+    this.stopCompletion('cancelled');
+    this.playback?.startPlaylist(playlist, this.itemCollection.fork(), shuffle, itemId);
+  }
+
+  private completing?: AbortController;
+  private completionPages = 0;
+  private resultCache?: { items: ManagedPlaylistItem[]; criteria: VideoCriteria; results: ManagedPlaylistItem[] };
+  criteria: VideoCriteria = {...defaultVideoCriteria};
+  completion: 'idle' | 'loading' | 'failed' | 'cancelled' | 'limited' = 'idle';
+  snapshotStale = false;
+  get activeVideoCriteria() { return hasVideoCriteria(this.criteria); }
+  get validVideoCriteria() { return !invalidVideoRange(this.criteria); }
+  get videoViewComplete() { return this.itemCollection.isComplete && !this.snapshotStale; }
+  get visibleVideos() {
+    if (this.resultCache?.items !== this.items || this.resultCache.criteria !== this.criteria) {
+      this.resultCache = { items: this.items, criteria: this.criteria, results: videoResults(this.items, this.criteria) };
+    }
+    return this.resultCache.results;
+  }
+
+  changeVideoCriteria(criteria: VideoCriteria) {
+    this.criteria = criteria;
+    if (!this.activeVideoCriteria) this.stopCompletion('idle');
+    else if (this.completion === 'idle') void this.completeVideoView();
+  }
+
+  cancelVideoCompletion() { this.stopCompletion('cancelled'); }
+
+  private stopCompletion(state: typeof this.completion) {
+    this.completing?.abort();
+    this.completing = undefined;
+    this.completion = state;
+  }
+
+  private resetVideoView() {
+    this.stopCompletion('idle');
+    this.criteria = {...defaultVideoCriteria};
+    this.snapshotStale = false;
+    this.completionPages = 0;
+    this.resultCache = undefined;
+  }
+
+  async completeVideoView() {
+    const id = this.selected?.playlistId;
+    if (!id || !this.isCurrent() || !this.activeVideoCriteria || !this.validVideoCriteria || this.completing || this.queueReadingSelection ||
+        this.busy || this.loadingItems || this.snapshotStale || this.videoViewComplete || this.recovery) return;
+    const controller = new AbortController();
+    const version = this.selectionVersion;
+    this.completing = controller;
+    this.completion = 'loading';
+    this.itemsError = '';
+    try {
+      while (this.itemCollection.nextPageToken && this.completionPages < managedContinuationLimit) {
+        await this.loadItems(id, this.itemCollection.nextPageToken, controller.signal);
+        if (controller.signal.aborted || !this.isCurrent(version)) return;
+        this.completionPages++;
+      }
+      this.completion = this.videoViewComplete ? 'idle' : this.itemCollection.nextPageToken ? 'limited' : 'failed';
+    } catch (error) {
+      if (!controller.signal.aborted && this.isCurrent(version)) {
+        this.itemsError = this.recordFailure(error).message;
+        this.completion = 'failed';
+      }
+    } finally {
+      if (this.completing === controller) this.completing = undefined;
+    }
+  }
+
+  async retryVideoCompletion() {
+    if (this.itemCollection.nextPageToken) await this.completeVideoView();
+    else {
+      this.completion = 'idle';
+      await this.retryItems();
+    }
+  }
   private initializedList = false;
+  private exportRefreshPending = false;
   private refreshPlaylistList = false;
   private resizeStart?: { x: number; width: number; max: number; pointerId: number };
   private resizeObserver?: ResizeObserver;
@@ -54,23 +142,24 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
   notice = '';
   callback: string | null = null;
   recovery: 'connect' | 'reconnect' | null = null;
-  private activeDialog?: MatDialogRef<PlaylistMetadataDialog | PlaylistDeleteDialog>;
+  private activeDialog?: MatDialogRef<PlaylistMetadataDialog | PlaylistDeleteDialog | ManagedVideoDialogComponent>;
   private pendingDeletionId?: string;
   private confirmedMetadataWrite = false;
-  addingVideo = false;
-  videoInput = '';
   busy = false;
   needsRefresh = false;
   filter = '';
   panelWidth = readPanelWidth(this.preference(widthKey));
   collapsed = this.preference(collapsedKey) === 'true';
-  get dirty() {
-    return !!this.videoInput.trim();
+  get videoCountLabel() {
+    const collection = this.itemCollection;
+    return this.snapshotStale ? this.items.length + ' previously loaded videos' :
+      loadedVideoCount(this.items.length, collection.totalCount ?? this.selected?.videoCount ?? null,
+        collection.isComplete, !!collection.nextPageToken);
   }
 
   constructor(private youtube: YouTubeService, private route: ActivatedRoute,
     readonly connections: ConnectionStateService, private router: Router,
-    private auth: AuthGuard, private injector: Injector, private destroyRef: DestroyRef, private dialog: MatDialog) {}
+    private auth: AuthGuard, private injector: Injector, private destroyRef: DestroyRef, private dialog: MatDialog, private library?: PersonalLibraryService, private playback?: PlaybackService) {}
 
   panelMaximum = 400;
   get effectivePanelWidth() { return clampPanelWidth(this.panelWidth, this.panelMaximum); }
@@ -108,9 +197,22 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
       }
     }, { injector: this.injector });
     void this.reloadConnection();
+    let revision = this.youtube.queueExportRevision?.() ?? 0;
+    effect(() => {
+      const latest = this.youtube.queueExportRevision?.() ?? 0;
+      if (latest !== revision) {
+        revision = latest;
+        if (this.initializedList && this.isCurrent()) {
+          if (this.loadingList) this.exportRefreshPending = true;
+          else void this.reloadPlaylists();
+        }
+      }
+    }, {injector: this.injector});
   }
 
   ngOnDestroy() {
+    if (this.selected && this.isCurrent() && this.videoViewComplete && !this.needsRefresh)
+      this.library?.rememberComplete(this.selected.playlistId, this.items);
     this.destroyed = true;
     this.resizeObserver?.disconnect();
     this.clearManagedData();
@@ -119,14 +221,15 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
   @HostListener('window:beforeunload', ['$event'])
   protectDraft(event: BeforeUnloadEvent) {
     const modal = this.activeDialog?.componentInstance;
-    if (this.dirty || this.busy || (modal instanceof PlaylistMetadataDialog && modal.changed)) event.preventDefault();
+    if (this.busy || (modal instanceof PlaylistMetadataDialog && modal.changed) ||
+        (modal instanceof ManagedVideoDialogComponent && !!modal.input.trim())) event.preventDefault();
   }
 
   canLeave(stayingInWorkspace = true) {
     // Session expiry and logout must always be able to leave the private workspace.
     if (this.auth.session() !== this.session) return true;
     if (this.activeDialog || this.busy || (stayingInWorkspace && this.needsRefresh && !this.recovery)) return false;
-    return !this.dirty || window.confirm('Discard your unsaved changes?');
+    return true;
   }
 
   async reloadConnection(force = false) {
@@ -147,7 +250,9 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
   }
 
   private clearManagedData() {
+    this.exportRefreshPending = false;
     this.selectionVersion++;
+    this.resetVideoView();
     this.initializedList = false;
     this.dataVersion++;
     this.activeDialog?.close();
@@ -163,7 +268,6 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
     this.needsRefresh = this.busy = false;
     this.recovery = null;
     this.notice = this.error = this.listError = this.itemsError = this.selectionError = this.filter = '';
-    this.closeForms();
   }
 
   private isCurrent(version?: number, session = this.session) {
@@ -192,7 +296,13 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
       if (throwOnError) throw error;
       this.listError = this.recordFailure(error).message;
     } finally {
-      if (this.isCurrent(undefined, session) && dataVersion === this.dataVersion) this.loadingList = false;
+      if (this.isCurrent(undefined, session) && dataVersion === this.dataVersion) {
+        this.loadingList = false;
+        if (this.exportRefreshPending) {
+          this.exportRefreshPending = false;
+          void this.reloadPlaylists();
+        }
+      }
     }
   }
 
@@ -207,7 +317,7 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
   async openRoute(id?: string) {
     if (id === this.selectionId && !this.selectionError) return;
     const version = ++this.selectionVersion;
-    this.closeForms();
+    this.resetVideoView();
     this.selected = undefined;
     this.selectionId = id;
     this.selectionError = this.itemsError = '';
@@ -242,7 +352,7 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
   edit(playlist: ManagedPlaylist) { this.openMetadataDialog(playlist); }
 
   private openMetadataDialog(playlist?: ManagedPlaylist) {
-    if (this.activeDialog || this.busy || this.loadingList || this.needsRefresh || !this.abandonForms()) return;
+    if (this.activeDialog || this.busy || this.loadingList || this.needsRefresh) return;
     this.error = '';
     const version = this.selectionVersion;
     const data: MetadataDialogData = {
@@ -269,25 +379,51 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
   }
 
   startAdd() {
-    if (this.busy || this.needsRefresh || !this.abandonForms()) return;
-    this.addingVideo = true;
-    this.focusControl('managed-video-url');
+    const playlist = this.selected;
+    if (!playlist || this.busy || this.loadingItems || this.loadingList || this.needsRefresh) return;
+    const id = playlist.playlistId;
+    this.openVideoDialog({
+      mode: 'add', playlistTitle: playlist.title ?? 'Untitled playlist',
+      ...this.videoDialogActions(),
+      save: videoId => this.addVideo(id, videoId)
+    }, document.getElementById('managed-add') ?? undefined);
   }
 
-  cancelEdit() {
-    this.closeForms();
-    this.focusControl('managed-add');
+  videoDetails(item: ManagedPlaylistItem, trigger: HTMLElement) {
+    this.openVideoDialog({ mode: 'details', item, playbackSource: this.selected?.title ?? 'My Playlists' }, trigger);
   }
 
-  private abandonForms() {
-    if (this.dirty && !window.confirm('Discard your unsaved changes?')) return false;
-    this.closeForms();
-    return true;
+  confirmRemove(item: ManagedPlaylistItem, trigger: HTMLElement) {
+    const playlist = this.selected;
+    if (!playlist || !item.hasRemovalIdentity || item.playlistId !== playlist.playlistId ||
+        this.busy || this.loadingList || this.loadingItems || this.needsRefresh) return;
+    this.openVideoDialog({
+      mode: 'remove', item, playlistTitle: playlist.title ?? 'Untitled playlist',
+      ...this.videoDialogActions(), save: () => this.remove(item)
+    }, trigger);
   }
 
-  private closeForms() {
-    this.addingVideo = false;
-    this.videoInput = '';
+  private videoDialogActions() {
+    this.error = '';
+    return { error: () => this.error, needsRefresh: () => this.needsRefresh, verify: () => this.refreshAfterError() };
+  }
+
+  private openVideoDialog(data: ManagedVideoDialogData, trigger?: HTMLElement) {
+    if (this.activeDialog || !this.isCurrent()) return;
+    const version = this.selectionVersion;
+    const ref = this.dialog.open(ManagedVideoDialogComponent, {
+      data, disableClose: true, restoreFocus: false,
+      autoFocus: data.mode === 'add' ? '#managed-video-url' : data.mode === 'details' ? 'dialog' : 'first-tabbable',
+      ariaDescribedBy: 'managed-video-description', width: data.mode === 'details' ? '42rem' : '32rem',
+      maxWidth: 'calc(100vw - 2rem)'
+    });
+    this.activeDialog = ref;
+    ref.afterClosed().subscribe(() => {
+      if (this.activeDialog === ref) this.activeDialog = undefined;
+      if (!this.isCurrent(version)) return;
+      if (trigger?.isConnected && !this.needsRefresh) trigger.focus();
+      else this.focusControl('managed-title');
+    });
   }
 
   async saveMetadata(input: PlaylistEdit, id?: string) {
@@ -308,6 +444,7 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
         const title = playlist.title ?? 'Untitled playlist';
         if (!title.toLowerCase().includes(this.filter.trim().toLowerCase())) this.filter = '';
       }
+      this.library?.invalidate();
       this.notice = id ? 'Playlist saved.' : 'Playlist created.';
       saved = true;
     }, 'playlist');
@@ -315,7 +452,7 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
   }
 
   deletePlaylist(playlist: ManagedPlaylist) {
-    if (this.activeDialog || this.busy || this.loadingList || this.loadingItems || this.needsRefresh || !this.abandonForms()) return;
+    if (this.activeDialog || this.busy || this.loadingList || this.loadingItems || this.needsRefresh) return;
     const version = this.selectionVersion;
     this.error = '';
     const data: DeleteDialogData = {
@@ -374,6 +511,8 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
   }
 
   private clearDeletedPlaylist(id: string, notice: string) {
+    this.library?.invalidate();
+    this.resetVideoView();
     this.playlistCollection.remove(id);
     this.itemCollection.reset();
     this.selected = undefined;
@@ -387,6 +526,8 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
   }
 
   refreshPlaylist(playlist: ManagedPlaylist) {
+    this.library?.invalidate();
+    this.stopCompletion('idle');
     return this.run(async () => {
       const version = this.selectionVersion;
       const fresh = await this.youtube.playlist(playlist.playlistId);
@@ -409,7 +550,7 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
 
   private async readItems(page = '') {
     const id = this.selected?.playlistId;
-    if (!id || this.busy || this.loadingItems || !this.isCurrent()) return;
+    if (!id || this.busy || this.loadingItems || this.completing || (page && this.queueReadingSelection) || !this.isCurrent()) return;
     const version = this.selectionVersion;
     this.loadingItems = true;
     this.itemsError = '';
@@ -417,38 +558,45 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
     catch (error) {
       if (this.isCurrent(version)) this.itemsError = this.recordFailure(error).message;
     } finally {
-      if (this.isCurrent(version)) this.loadingItems = false;
+      if (this.isCurrent(version)) {
+        this.loadingItems = false;
+        if (!this.itemsError && this.completion === 'idle') void this.completeVideoView();
+      }
     }
   }
 
-  addVideo() {
-    const playlist = this.selected;
-    const input = this.videoInput.trim();
-    if (!playlist || !input || this.needsRefresh) return;
-    return this.run(async () => {
+  async addVideo(playlistId: string, videoId: string) {
+    if (this.selected?.playlistId !== playlistId || !videoId || this.needsRefresh) return false;
+    let confirmed = false;
+    await this.run(async () => {
       const version = this.selectionVersion;
-      await this.youtube.add(playlist.playlistId, input);
+      await this.youtube.add(playlistId, videoId);
       if (!this.isCurrent(version)) return;
-      this.cancelEdit();
-      await this.refreshAfterWrite(playlist.playlistId, 'Video added.');
+      confirmed = true;
+      await this.refreshAfterWrite(playlistId, 'Video added.');
     }, 'item');
+    return confirmed;
   }
 
-  remove(item: ManagedPlaylistItem) {
+  async remove(item: ManagedPlaylistItem) {
     const playlist = this.selected;
-    if (this.busy || this.needsRefresh || !playlist || !item.hasRemovalIdentity || item.playlistId !== playlist.playlistId ||
-        !window.confirm('Remove this video from the playlist?')) return;
-    return this.run(async () => {
+    if (this.busy || this.needsRefresh || !playlist || !item.hasRemovalIdentity || item.playlistId !== playlist.playlistId) return false;
+    let confirmed = false;
+    await this.run(async () => {
       const version = this.selectionVersion;
       await this.youtube.remove(playlist.playlistId, item.playlistItemId);
       if (!this.isCurrent(version)) return;
+      confirmed = true;
       this.itemCollection.remove(item.playlistItemId);
       await this.refreshAfterWrite(playlist.playlistId, 'Video removed.');
     }, 'item');
+    return confirmed;
   }
 
   private async refreshAfterWrite(id: string, notice: string) {
+    this.library?.invalidate();
     this.notice = notice;
+    this.snapshotStale = true;
     const version = this.selectionVersion;
     try {
       await this.loadItems(id);
@@ -463,6 +611,7 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
 
   async refreshAfterError() {
     if (this.loadingList || this.loadingItems) return;
+    this.stopCompletion('idle');
     if (this.pendingDeletionId) {
       if (await this.verifyDeletion(this.pendingDeletionId)) await this.returnAfterDeletion();
       return;
@@ -477,8 +626,7 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
           if (!this.isCurrent(version)) return;
           this.selected = playlist;
         }
-        this.closeForms();
-      } else if (this.selected) {
+          } else if (this.selected) {
         await this.loadItems(this.selected.playlistId);
         this.itemsError = '';
       }
@@ -487,11 +635,16 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
     });
   }
 
-  private async loadItems(id: string, page = '') {
+  private async loadItems(id: string, page = '', signal?: AbortSignal) {
     const version = this.selectionVersion;
-    const result = await this.youtube.items(id, page);
-    if (!this.isCurrent(version) || this.selected?.playlistId !== id) return;
+    const result = await (signal ? this.youtube.items(id, page, signal) : this.youtube.items(id, page));
+    if (signal?.aborted || !this.isCurrent(version) || this.selected?.playlistId !== id) return;
     this.itemCollection.apply(result, page);
+    if (!page) {
+      this.snapshotStale = false;
+      this.completionPages = 0;
+      this.completion = 'idle';
+    }
     const count = this.itemCollection.totalCount ?? (this.itemCollection.isComplete ? this.items.length : null);
     if (count !== null && count !== this.selected.videoCount) {
       this.selected = { ...this.selected, videoCount: count };
@@ -503,6 +656,7 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
     const failure = apiError(error);
     if (failure.code === 'youtube_connection_required') this.recovery = 'connect';
     if (failure.code === 'youtube_grant_invalid' || failure.code === 'youtube_channel_not_found') this.recovery = 'reconnect';
+    if (this.recovery) this.library?.authorizationLost();
     return failure;
   }
 
@@ -510,6 +664,7 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
     if (this.busy || !this.isCurrent() || (write === 'item' && (this.loadingItems || this.loadingList))) return;
     const session = this.session;
     const dataVersion = this.dataVersion;
+    if (this.completing && (write === 'item' || write === 'delete')) this.stopCompletion('cancelled');
     this.busy = true;
     this.error = '';
     if (write) this.notice = '';
@@ -522,7 +677,9 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
       const uncertain = failure.code === 'youtube_write_uncertain' || failure.code === 'network_error' ||
         (error instanceof HttpErrorResponse && error.status >= 500 && !failure.code);
       if (write && (uncertain || failure.code === 'youtube_write_confirmed')) {
+        this.library?.invalidate();
         this.needsRefresh = true;
+        if (write === 'item') this.snapshotStale = true;
         this.refreshPlaylistList = write === 'playlist';
         if (failure.code === 'youtube_write_confirmed') {
           this.confirmedMetadataWrite = write === 'playlist';
@@ -532,7 +689,10 @@ export class MyPlaylistsComponent implements OnInit, OnDestroy {
           this.error = 'The change may have been saved. Refresh before trying again.';
       }
     } finally {
-      if (this.isCurrent(undefined, session) && dataVersion === this.dataVersion) this.busy = false;
+      if (this.isCurrent(undefined, session) && dataVersion === this.dataVersion) {
+        this.busy = false;
+        if (!this.error && this.completion === 'idle') void this.completeVideoView();
+      }
     }
   }
 

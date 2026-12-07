@@ -1,3 +1,7 @@
+import { PlaybackPanelComponent } from './playback/playback-panel.component';
+import { QueueExportProgressComponent } from './playback/queue-export-progress.component';
+import { InlineVideoPlayerComponent } from './playback/inline-video-player.component';
+import { PersonalLibraryComponent } from './my-playlists/personal-library.component';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatMenuModule } from '@angular/material/menu';
 import { AccountSettingsComponent } from './account-settings/account-settings.component';
@@ -16,6 +20,8 @@ import { ScrollToTopComponent } from './scroll-to-top/scroll-to-top.component';
 import { PlaylistSearchComponent } from './playlist-search/playlist-search.component';
 import { PlaylistsViewComponent } from './playlists-view/playlists-view.component';
 import { LoginComponent } from './login/login.component';
+import { VideoToolbarComponent } from './my-playlists/video-toolbar.component';
+import { ManagedVideoListComponent } from './my-playlists/managed-video-list.component';
 import { PlaylistNavigationComponent } from './my-playlists/playlist-navigation.component';
 import { MyPlaylistsComponent } from './my-playlists/my-playlists.component';
 import { HomeComponent } from './home/home.component';
@@ -51,11 +57,17 @@ import { ProfileComponent } from './profile/profile.component';
     ProfileComponent
   ],
   imports: [
+    PlaybackPanelComponent,
+    QueueExportProgressComponent,
+    InlineVideoPlayerComponent,
     PlaylistNavigationComponent,
+    ManagedVideoListComponent,
+    VideoToolbarComponent,
     BrowserModule,
     HttpClientModule,
     RouterModule.forRoot([
       { path: 'loggedout', component: LoginComponent },
+      { path: 'my-playlists/all-videos', component: PersonalLibraryComponent, pathMatch: 'full', canActivate: [AuthGuard] },
       { path: 'settings', component: AccountSettingsComponent, canActivate: [AuthGuard] },
       {
         matcher: segments => segments[0]?.path === 'my-playlists' && segments.length <= 2

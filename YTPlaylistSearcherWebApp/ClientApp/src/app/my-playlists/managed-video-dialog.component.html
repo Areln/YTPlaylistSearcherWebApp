@@ -1,0 +1,50 @@
+<h2 mat-dialog-title>{{ data.mode === 'add' ? 'Add video' : data.mode === 'remove' ? 'Remove video?' : title(data.item) }}</h2>
+<form (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content>
+    @switch (data.mode) {
+      @case ('add') {
+        <p id="managed-video-description">Add one video to <strong>{{ data.playlistTitle }}</strong>. Paste a YouTube video link or its 11-character ID.</p>
+        <label for="managed-video-url">YouTube video URL or ID</label>
+        <input id="managed-video-url" name="video" class="ds-input" [(ngModel)]="input" maxlength="4096" required
+               [readonly]="operation.busy" [attr.aria-invalid]="attempted && !validInput" aria-describedby="video-input-error">
+        @if (attempted && !validInput) { <p class="validation" id="video-input-error">Enter a valid YouTube video URL or ID.</p> }
+      }
+      @case ('remove') {
+        <div class="target video-target"><app-thumbnail-preview [urls]="[thumbnail(data.item)]" /><strong>{{ title(data.item) }}</strong></div>
+        <p id="managed-video-description">Remove this occurrence from <strong>{{ data.playlistTitle }}</strong>? The video stays on YouTube and other occurrences stay in the playlist.</p>
+      }
+      @case ('details') {
+        @let item = data.item;
+        <p id="managed-video-description">{{ item.videoOwnerChannelTitle ?? 'Video owner channel unavailable' }}</p>
+        @if (watchUrl(item.videoId); as url) {
+          @if (item.videoId) { <app-inline-video-player [videoId]="item.videoId" [managed]="true" /> }
+          <app-playback-actions [video]="playbackVideo(item, data.playbackSource ?? 'Personal library', !data.omitOccurrence)" (played)="operation.cancel()" />
+          <a mat-button [href]="url" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+        }
+        @if (item.availability === 'unavailable') { <p>Video metadata unavailable.</p> }
+        <dl>
+          @if (!data.omitOccurrence) {
+          <dt>Playlist position</dt><dd>{{ item.position === null ? '—' : item.position + 1 }}</dd>
+          <dt>Added to playlist</dt><dd>{{ (item.addedAt | date:'mediumDate':'UTC') ?? '—' }}</dd>
+          }
+          <dt>Published</dt><dd>{{ (item.videoPublishedAt | date:'mediumDate':'UTC') ?? '—' }}</dd>
+        </dl>
+        @if (item.description) { <p class="description">{{ item.description }}</p> }
+      }
+    }
+    @if (data.mode !== 'details' && data.error()) { <p class="feedback error" role="alert">{{ data.error() }}</p> }
+    @if (operation.busy) { <mat-progress-bar mode="indeterminate" aria-label="Updating playlist"></mat-progress-bar> }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [disabled]="operation.busy" (click)="operation.cancel()">{{ data.mode === 'details' ? 'Close' : 'Cancel' }}</button>
+    @if (data.mode !== 'details') {
+      @if (data.needsRefresh()) {
+        <button mat-flat-button type="button" [disabled]="operation.busy" (click)="operation.submit(data.verify)">Refresh before retrying</button>
+      } @else if (data.mode === 'remove') {
+        <button mat-stroked-button class="action-destructive" type="submit" [disabled]="operation.busy">Remove video</button>
+      } @else {
+        <button mat-flat-button type="submit" [disabled]="operation.busy">Add video</button>
+      }
+    }
+  </mat-dialog-actions>
+</form>

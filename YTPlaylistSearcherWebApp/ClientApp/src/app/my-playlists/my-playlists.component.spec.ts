@@ -39,22 +39,20 @@ describe('My Playlists operations', () => {
     component.playlistCollection.upsert(playlist);
     component.selected = playlist;
     component.itemCollection.apply(page([item('old')]), '');
-    component.videoInput = '';
   });
 
   it('reports a confirmed add separately from a failed follow-up and blocks a second add', async () => {
-    component.videoInput = 'abcdefghijk';
     service.add.and.resolveTo(undefined);
     service.items.and.rejectWith(new HttpErrorResponse({ status: 0 }));
 
-    await component.addVideo();
+    await component.addVideo(playlist.playlistId, 'abcdefghijk');
     expect(component.notice).toBe('Video added.');
     expect(component.error).toContain('The change was saved');
     expect(component.items[0].playlistItemId).toBe('old');
     expect(component.needsRefresh).toBeTrue();
     expect(component.busy).toBeFalse();
 
-    await component.addVideo();
+    await component.addVideo(playlist.playlistId, 'abcdefghijk');
     expect(service.add).toHaveBeenCalledTimes(1);
     service.items.and.resolveTo(page([item('new')]));
     await component.refreshAfterError();
@@ -63,12 +61,11 @@ describe('My Playlists operations', () => {
   });
 
   it('requires a read before retrying an uncertain write', async () => {
-    component.videoInput = 'abcdefghijk';
     service.add.and.rejectWith(new HttpErrorResponse({ status: 502, error: {
       code: 'youtube_write_uncertain', title: 'Refresh before trying again.', reference: 'test-ref'
     } }));
-    await component.addVideo();
-    await component.addVideo();
+    await component.addVideo(playlist.playlistId, 'abcdefghijk');
+    await component.addVideo(playlist.playlistId, 'abcdefghijk');
     expect(service.add).toHaveBeenCalledTimes(1);
     expect(component.needsRefresh).toBeTrue();
     expect(component.error).toContain('test-ref');
@@ -79,9 +76,8 @@ describe('My Playlists operations', () => {
     let finish: () => void = () => {};
     service.add.and.returnValue(new Promise(resolve => finish = () => resolve({})));
     service.items.and.resolveTo(page([]));
-    component.videoInput = 'abcdefghijk';
-    const first = component.addVideo();
-    await component.addVideo();
+    const first = component.addVideo(playlist.playlistId, 'abcdefghijk');
+    await component.addVideo(playlist.playlistId, 'abcdefghijk');
     component.edit({ ...playlist, playlistId: 'PL-other' });
     expect(component.selected?.playlistId).toBe('PL-test');
     expect(service.add).toHaveBeenCalledTimes(1);
@@ -136,7 +132,6 @@ describe('My Playlists operations', () => {
   });
 
   it('removes only the selected occurrence of a repeated video', async () => {
-    spyOn(window, 'confirm').and.returnValue(true);
     component.itemCollection.apply(page([item('first'), item('second')]), '');
     service.remove.and.resolveTo(undefined);
     service.items.and.resolveTo(page([item('first')]));
@@ -183,11 +178,9 @@ describe('My Playlists operations', () => {
     expect(service.items).not.toHaveBeenCalled();
   });
 
-  it('blocks route changes before discarding an unsaved video input', () => {
-    component.videoInput = 'abcdefghijk';
-    spyOn(window, 'confirm').and.returnValue(false);
-    expect(component.canLeave()).toBeFalse();
-    expect(component.videoInput).toBe('abcdefghijk');
+  it('rejects insertion into a destination that is no longer selected', async () => {
+    expect(await component.addVideo('PL-other', 'abcdefghijk')).toBeFalse();
+    expect(service.add).not.toHaveBeenCalled();
   });
 
   it('clears only the deleted playlist and its videos after a confirmed response', async () => {
@@ -264,5 +257,50 @@ describe('My Playlists operations', () => {
     expect(readPanelWidth('999')).toBe(400);
     expect(readPanelWidth('90')).toBe(240);
     expect(clampPanelWidth(400, 295)).toBe(295);
+  });
+
+  it('loads remaining pages once and changes progressive matches without restarting the request', async () => {
+    component.itemCollection.apply(page([{ ...item('first'), title: 'First' }], 'more', 2), '');
+    let respond!: (result: ManagedPage<ManagedPlaylistItem>) => void;
+    service.items.and.returnValue(new Promise(resolve => respond = resolve));
+    component.changeVideoCriteria({...component.criteria, query: 'first'});
+    component.changeVideoCriteria({...component.criteria, query: 'second'});
+    expect(component.completion).toBe('loading');
+    expect(component.visibleVideos).toEqual([]);
+    expect(service.items).toHaveBeenCalledTimes(1);
+    respond(page([{ ...item('second'), title: 'Second' }], null, 2));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(component.videoViewComplete).toBeTrue();
+    expect(component.visibleVideos.map(row => row.playlistItemId)).toEqual(['second']);
+  });
+
+  it('retains partial results after a failed page and retries from its token', async () => {
+    component.itemCollection.apply(page([{ ...item('first'), title: 'Test' }], 'more', 2), '');
+    component.criteria = {...component.criteria, query: 'test'};
+    service.items.and.rejectWith(new HttpErrorResponse({ status: 503 }));
+    await component.completeVideoView();
+    expect(component.completion).toBe('failed');
+    expect(component.visibleVideos.length).toBe(1);
+    service.items.and.resolveTo(page([{ ...item('next'), title: 'Test' }], null, 2));
+    await component.retryVideoCompletion();
+    expect(component.videoViewComplete).toBeTrue();
+    expect(component.visibleVideos.length).toBe(2);
+    expect(service.items.calls.allArgs().map(args => args[1])).toEqual(['more', 'more']);
+  });
+
+  it('aborts completion and ignores an uncancellable late response', async () => {
+    component.itemCollection.apply(page([item('first')], 'more', 2), '');
+    component.criteria = {...component.criteria, query: 'test'};
+    let respond!: (result: ManagedPage<ManagedPlaylistItem>) => void;
+    service.items.and.returnValue(new Promise(resolve => respond = resolve));
+    const pending = component.completeVideoView();
+    const signal = service.items.calls.mostRecent().args[2]!;
+    component.cancelVideoCompletion();
+    expect(signal.aborted).toBeTrue();
+    respond(page([item('late')], null, 2));
+    await pending;
+    expect(component.completion).toBe('cancelled');
+    expect(component.items.map(row => row.playlistItemId)).toEqual(['first']);
   });
 });

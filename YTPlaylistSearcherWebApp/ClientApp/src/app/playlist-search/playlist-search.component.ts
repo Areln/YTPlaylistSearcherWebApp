@@ -1,3 +1,4 @@
+import { playbackVideo } from '../playback/playback-actions.component';
 import { apiError } from '../services/api-error';
 import { finalize, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,6 +18,7 @@ import { DiscoverSearchDetailsComponent } from '../discover-search/discover-sear
   styleUrls: ['./playlist-search.component.scss']
 })
 export class PlaylistSearchComponent {
+  readonly playbackVideo = playbackVideo;
 
   private readonly destroyRef = inject(DestroyRef);
   refreshWarning?: string;

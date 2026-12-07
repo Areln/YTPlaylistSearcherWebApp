@@ -1,0 +1,48 @@
+<div class="toolbar">
+  <div class="search">
+    <label for="playlist-video-search">Search videos</label>
+    <div class="search-row">
+      <input #search id="playlist-video-search" class="ds-input" type="search" placeholder="Title or channel"
+             [ngModel]="criteria().query" (ngModelChange)="set('query', $event)">
+      @if (criteria().query) {
+        <button mat-button type="button" (click)="set('query', ''); search.focus()">Clear search</button>
+      }
+    </div>
+  </div>
+  <label class="sort">Sort by
+    <select class="ds-input" [ngModel]="criteria().sort" (ngModelChange)="set('sort', $event)">
+      @for (option of sorts(); track option[0]) { <option [value]="option[0]">{{ option[0] === 'original' && library() ? 'Library order' : option[1] }}</option> }
+    </select>
+  </label>
+  <details #panel>
+    <summary>Filters@if (activeFilters()) { ({{ activeFilters() }}) }</summary>
+    <div class="filters">
+      <label>Video owner channel
+        <select class="ds-input" [ngModel]="criteria().channel" (ngModelChange)="set('channel', $event)">
+          <option value="">All channels</option>
+          @for (option of options(); track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+        </select>
+      </label>
+      <label>Video metadata
+        <select class="ds-input" [ngModel]="criteria().status" (ngModelChange)="set('status', $event)">
+          <option value="">Any status</option>
+          <option value="unknown">Availability unknown</option>
+          <option value="unavailable">Metadata unavailable</option>
+        </select>
+      </label>
+      @for (field of dateFields; track field[0]) {
+        @if (!uniqueLibrary() || !field[0].startsWith('added')) { <label>{{ field[1] }}
+          <input class="ds-input" type="date" [ngModel]="criteria()[field[0]]" (ngModelChange)="set(field[0], $event)">
+        </label> }
+      }
+      <p>Dates use UTC. Date filters exclude items with no date.</p>
+      @if (!complete()) { <p>Channel choices reflect loaded videos.</p> }
+      @if (invalidRange(criteria())) { <p class="feedback error" role="alert">Start dates must be on or before end dates.</p> }
+      <div class="filter-actions">
+        <button mat-button type="button" (click)="clearFilters()">Clear filters</button>
+        <button mat-button type="button" (click)="panel.open = false; panel.querySelector('summary')?.focus()">Done</button>
+      </div>
+    </div>
+  </details>
+  @if (!library()) { <button mat-button type="button" (click)="reset(search, panel)">Reset view</button> }
+</div>

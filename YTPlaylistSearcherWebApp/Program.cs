@@ -36,6 +36,17 @@ builder.Services.AddAuthentication(BrowserSession.SchemeName)
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    foreach (var (name, limit) in new[] { ("queue-export-create", 2), ("queue-export-insert", 30) })
+    {
+        options.AddPolicy(name, context => RateLimitPartition.GetFixedWindowLimiter(
+            context.User.FindFirst(System.Security.Claims.ClaimTypes.Upn)?.Value ??
+            context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    }
+    options.AddPolicy("playback", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst(System.Security.Claims.ClaimTypes.Upn)?.Value ??
+        context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("credentials", context => RateLimitPartition.GetSlidingWindowLimiter(
         context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",
         _ => new SlidingWindowRateLimiterOptions
@@ -114,8 +125,8 @@ app.Use(async (context, next) =>
 
     await next();
 });
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.Use(async (context, next) =>
 {
     if (context.User.Identity?.IsAuthenticated == true)

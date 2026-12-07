@@ -1,3 +1,7 @@
+import { PlaybackService } from '../playback/playback.service';
+import { PlaybackPanelComponent } from '../playback/playback-panel.component';
+import { QueueExportProgressComponent } from '../playback/queue-export-progress.component';
+import { QueueExportService } from '../playback/queue-export.service';
 import { CommonModule } from '@angular/common';
 import { DialogModule } from '@angular/cdk/dialog';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
@@ -35,7 +39,7 @@ describe('AppShellComponent', () => {
 
     TestBed.configureTestingModule({
       declarations: [AppShellComponent, ScrollToTopComponent],
-      imports: [CommonModule, RouterModule, DialogModule, MatButtonModule, MatTooltipModule, MatMenuModule, MatDividerModule],
+      imports: [PlaybackPanelComponent, QueueExportProgressComponent, CommonModule, RouterModule, DialogModule, MatButtonModule, MatTooltipModule, MatMenuModule, MatDividerModule],
       providers: [
         provideRouter([
           { path: '', component: EmptyPage },
@@ -44,6 +48,8 @@ describe('AppShellComponent', () => {
           { path: 'settings', component: EmptyPage },
           { path: 'loggedout', component: EmptyPage }
         ]),
+        { provide: PlaybackService, useValue: { video: signal(null), queue: {playlist: signal(null)} } },
+        { provide: QueueExportService, useValue: { progress: signal(undefined) } },
         { provide: AuthGuard, useValue: { session: signal({ userName: 'example' }), signOut: async () => true } },
         { provide: BreakpointObserver, useValue: {
           observe: () => mobile,

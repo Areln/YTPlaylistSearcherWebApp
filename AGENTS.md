@@ -8,3 +8,5 @@
 - Use the shared ProblemDetails error conventions in the project context. Keep secrets, raw upstream bodies and exception messages out of API failures. Report uncertain writes and require a fresh read before retrying.
 - Use the [design system](docs/DESIGN_SYSTEM.md) for UI tokens, Material overrides, theme behavior and component conventions.
 - Deploy only with explicit authorization.
+- Review [BACKLOG.md](docs/BACKLOG.md) for relevant milestones. Preserve entries, update status when implemented, and record newly approved deferred work. Implement backlog items only within the requested milestone.
+- For playback changes, review [Playback architecture](docs/PLAYBACK_ARCHITECTURE.md) and preserve eligibility, visibility, session isolation, and native player behavior.

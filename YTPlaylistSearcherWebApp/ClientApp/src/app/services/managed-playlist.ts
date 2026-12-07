@@ -48,6 +48,8 @@ export interface ManagedPage<T> {
 
 // Tracks a chain starting at its first page. A terminal continuation page alone
 // cannot establish that the browser has read the entire collection.
+export const managedContinuationLimit = 120;
+
 export class ManagedCollection<T> {
   items: T[] = [];
   nextPageToken: string | null = null;
@@ -57,6 +59,19 @@ export class ManagedCollection<T> {
   private readonly consumedTokens = new Set<string>();
 
   constructor(private readonly identity: (item: T) => string) {}
+
+  get consumedPageCount() { return this.consumedTokens.size; }
+
+  fork(): ManagedCollection<T> {
+    const copy = new ManagedCollection(this.identity);
+    copy.items = [...this.items];
+    copy.nextPageToken = this.nextPageToken;
+    copy.totalCount = this.totalCount;
+    copy.isComplete = this.isComplete;
+    copy.paginationIssue = this.paginationIssue;
+    for (const token of this.consumedTokens) copy.consumedTokens.add(token);
+    return copy;
+  }
 
   reset(): void {
     this.items = [];

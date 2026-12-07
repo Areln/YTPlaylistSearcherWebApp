@@ -21,6 +21,11 @@
             <strong>{{ post.content }}</strong>
           </span>
         </a>
+        @if (post.type === 'video') {
+          <app-playback-actions [video]="{id: post.link, title: post.content, source: 'Shared recommendation'}" />
+        } @else {
+          <a [routerLink]="['/search', post.link]">Open shared playlist in Search</a>
+        }
         <div class="post-footer">
           <p>Shared by <strong>{{ post.userName }}</strong><br>{{ post.sharedDate }}</p>
           <button class="action-destructive" *ngIf="post.isOwned" type="button" [disabled]="deleting.has(post.postID)" (click)="DeletePost(post)" [attr.aria-label]="'Delete shared post ' + post.content">Delete</button>

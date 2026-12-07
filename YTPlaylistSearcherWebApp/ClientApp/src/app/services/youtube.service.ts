@@ -1,13 +1,14 @@
 import { ManagedPage, ManagedPlaylist, ManagedPlaylistItem, Privacy } from './managed-playlist';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Inject, Injectable } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { Inject, Injectable, signal } from '@angular/core';
+import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 
 export interface YouTubeConnection { enabled: boolean; linked: boolean; connected: boolean; }
 export interface PlaylistEdit { title: string; description: string; privacyStatus: Privacy; }
 
 @Injectable({ providedIn: 'root' })
 export class YouTubeService {
+  readonly queueExportRevision = signal(0);
   constructor(private http: HttpClient, @Inject('BASE_URL') private baseUrl: string) {}
 
   available() {
@@ -27,16 +28,16 @@ export class YouTubeService {
     if (stillCurrent()) window.location.assign(url.href);
   }
 
-  playlists(pageToken = '') {
-    return this.page<ManagedPlaylist>('playlists', pageToken);
+  playlists(pageToken = '', signal?: AbortSignal) {
+    return this.page<ManagedPlaylist>('playlists', pageToken, signal);
   }
 
   playlist(id: string) {
     return firstValueFrom(this.http.get<ManagedPlaylist>(this.baseUrl + 'youtube/' + this.playlistPath(id)));
   }
 
-  items(id: string, pageToken = '') {
-    return this.page<ManagedPlaylistItem>(this.playlistPath(id) + '/items', pageToken);
+  items(id: string, pageToken = '', signal?: AbortSignal) {
+    return this.page<ManagedPlaylistItem>(this.playlistPath(id) + '/items', pageToken, signal);
   }
 
   save(input: PlaylistEdit, id?: string) {
@@ -48,6 +49,15 @@ export class YouTubeService {
 
   add(id: string, videoId: string) {
     return firstValueFrom(this.http.post(this.baseUrl + 'youtube/' + this.playlistPath(id) + '/items', { videoId }));
+  }
+
+  createQueueExport(input: PlaylistEdit) {
+    return firstValueFrom(this.http.post<ManagedPlaylist>(this.baseUrl + 'youtube/queue-exports', input));
+  }
+
+  addQueueExportItem(id: string, position: number, videoId: string) {
+    return firstValueFrom(this.http.post<void>(this.baseUrl + 'youtube/queue-exports/' +
+      encodeURIComponent(id) + '/items/' + position, {videoId}));
   }
 
   remove(id: string, itemId: string) {
@@ -66,8 +76,10 @@ export class YouTubeService {
     return 'playlists/' + encodeURIComponent(id);
   }
 
-  private page<T>(path: string, pageToken: string) {
+  private page<T>(path: string, pageToken: string, signal?: AbortSignal) {
     const params = pageToken ? new HttpParams().set('pageToken', pageToken) : undefined;
-    return firstValueFrom(this.http.get<ManagedPage<T>>(this.baseUrl + 'youtube/' + path, { params }));
+    if (signal?.aborted) return Promise.reject(new DOMException('Playlist read cancelled.', 'AbortError'));
+    const request = this.http.get<ManagedPage<T>>(this.baseUrl + 'youtube/' + path, { params });
+    return firstValueFrom(signal ? request.pipe(takeUntil(fromEvent(signal, 'abort'))) : request);
   }
 }

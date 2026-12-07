@@ -30,6 +30,9 @@
           <p>{{ selected.channelOwner }}</p>
         </div>
         <div class="playlist-actions">
+          <app-playback-results [videos]="selected.videos" [source]="selected.playlistTitle" [partial]="!!selected.refreshWarning"
+            [playLabel]="selected.refreshWarning ? 'Play cached playlist' : 'Play public playlist'"
+            [shuffleLabel]="selected.refreshWarning ? 'Shuffle cached playlist' : 'Shuffle public playlist'" />
           <button mat-button type="button" (click)="RefreshPlaylist()" [disabled]="isLoading">Refresh</button>
           <button mat-button type="button" [disabled]="sharing.has('playlist:' + selected.id)" (click)="SharePlaylist(selected)">Share</button>
           <button mat-button type="button" (click)="DeselectPlaylist()" [disabled]="isLoading">Change playlist</button>
@@ -45,6 +48,7 @@
         <button mat-button type="button" (click)="ClearSearchString()">Clear</button>
       </form>
 
+      <app-playback-results [videos]="videosToDisplay" [source]="selected.playlistTitle" [partial]="!!selected.refreshWarning" />
       <p class="result-count" aria-live="polite">{{ videosToDisplay.length }} {{ videosToDisplay.length === 1 ? 'video' : 'videos' }}</p>
       <p *ngIf="!videosToDisplay.length">{{ selected.videos.length ? "No videos match your search." : "This playlist has no searchable videos." }}</p>
 
@@ -58,6 +62,7 @@
           </div>
         </a>
         <div class="video-actions">
+          <app-playback-actions [video]="playbackVideo(video, selected.playlistTitle)" />
           <button mat-button type="button" aria-label="Share video" [disabled]="sharing.has('video:' + video.id)" (click)="CreateSharedPost('video', video.id)">
             Share
           </button>

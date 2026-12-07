@@ -76,3 +76,41 @@ FE means frontend changes and BE means backend changes. DB changes are optional 
 | Playlist actions | Implemented | Add video, Edit details, Open in YouTube, Refresh playlist and Delete playlist. |
 | Owned deletion | Implemented | Ownership validation, confirmation acknowledgment, one write, explicit verification for uncertain outcomes. |
 | Public cache eviction | Implemented for managed delete and Private edits | Evicts one cached playlist and its memberships. Shared playlist entries without a cache row are hidden, preserving community records. |
+
+## Managed video presentation (Milestone 3.3)
+
+Managed video list, details, copy, watch, and single-item dialogs are implemented. Search, sorting, bulk actions and enrichment remain deferred.
+
+## Within-playlist search (Milestone 4.1)
+
+Implemented within-playlist title/channel search, original order and metadata sorts, channel and metadata-status filters, UTC date ranges, progressive counts, and retry/cancel controls. Duration, playback availability and cross-playlist search are outside this milestone.
+
+## Personal library (Milestone 4.2)
+
+Implemented All Videos with known memberships, unique and occurrence views, local search and filters, progressive results, budgeted continuation, and invalidation on managed changes. Persistent private indexing and cross-session history remain deferred.
+
+## Persistent playback (Milestone 4.5.1)
+
+Implemented single-video playback, docked panel, responsive stacking, explicit visibility pause and authenticated eligibility. Queue and broad entry-point integration are planned. [Playback architecture](PLAYBACK_ARCHITECTURE.md)
+
+## Playlist playback queues (Milestone 4.5.2)
+
+Implemented persistent owned-playlist queues, partial retrieval recovery, shuffle and repeat. Application-wide playback actions and manual queue editing remain deferred.
+
+## Application-wide playback (Milestone 4.5.3)
+
+| Area | Implemented behavior |
+| --- | --- |
+| Managed playlists and All Videos | Per-video playback actions, applicable playlist actions and playback of loaded filtered results |
+| Search and Discover | Per-video playback actions, loaded result playback and shuffle, and public playlist playback in Search |
+| Shared and details | Playback actions for shared videos and video details, with shared playlists opened in Search |
+| Queue | Drag and keyboard reordering, single-occurrence removal, clear upcoming, stable current/played entries and late-page reconciliation |
+| Indicators | Playing and Paused state on matching occurrences or video IDs, according to the source |
+
+## Playback stability and queue export (Milestone 4.5.4)
+
+| Area | Implemented behavior |
+| --- | --- |
+| Player and overlays | Desktop workspace modal placement, coalesced visibility checks, explicit inline-player suspension and explicit resume |
+| Save as playlist | Shared metadata form with frozen scope, duplicate handling, invalid entry counts, partial warning and Private default |
+| Export progress | Confirmed destination links, ordered insertions, partial and uncertain outcomes, and cancellation between requests |

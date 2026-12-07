@@ -1,0 +1,117 @@
+<nav class="playlist-views" aria-label="My Playlists views">
+  <a mat-button routerLink="/my-playlists">Playlists</a>
+  <a mat-button routerLink="/my-playlists/all-videos" aria-current="page">All Videos</a>
+</nav>
+<h1>All Videos</h1>
+@let connection = connections.state();
+@let snapshot = state();
+@if (connection.kind === 'error') {
+  <p class="feedback error" role="alert">{{ connection.message }}</p>
+  <button mat-button type="button" (click)="connections.load(true)">Retry connection check</button>
+} @else if (connection.kind === 'ready') {
+  @if (!connection.status.enabled) {
+    <p role="status">YouTube playlist management is currently unavailable.</p>
+  } @else if (!connection.status.connected || snapshot?.phase === 'authorization') {
+    <p>{{ snapshot?.error || 'Connect YouTube to search videos across your playlists.' }}</p>
+    <button mat-flat-button type="button" [disabled]="connections.busy()" (click)="connect()">
+      {{ snapshot?.phase === 'authorization' ? 'Reconnect YouTube' : 'Connect YouTube' }}
+    </button>
+    @if (connectionError()) { <p class="feedback error" role="alert">{{ connectionError() }}</p> }
+  } @else if (!snapshot) {
+    <section class="onboarding">
+      <h2>Search your playlist library</h2>
+      <p>Load your owned YouTube playlists and their videos to search across them and see where each video appears.</p>
+      <button mat-flat-button type="button" (click)="library.load()">Load library</button>
+    </section>
+  } @else {
+    <div class="library-status">
+      <div class="controls">
+        @if (snapshot.phase === 'loading') {
+          <button mat-stroked-button type="button" (click)="library.stop()">Stop loading</button>
+        } @else {
+          @if (snapshot.phase === 'partial' || snapshot.phase === 'cancelled' || snapshot.phase === 'failed') {
+            <button mat-flat-button type="button" (click)="library.load()">Continue loading</button>
+          }
+          <button mat-stroked-button type="button" (click)="library.load(true)">Refresh library</button>
+        }
+      </div>
+      <p role="status">
+        @switch (snapshot.phase) {
+          @case ('loading') { Loading library. Results are provisional. }
+          @case ('complete') { Library retrieval complete. }
+          @case ('partial') { Library incomplete. Some playlists or pages could not be loaded. }
+          @case ('cancelled') { Loading stopped. The library is incomplete. }
+          @case ('failed') { Library retrieval failed. }
+          @case ('limited') { Library incomplete. The retrieval budget was reached. }
+          @case ('stale') { A managed playlist may have changed. Refresh to verify library results. }
+        }
+      </p>
+      @if (snapshot.phase === 'loading') { <mat-progress-bar mode="indeterminate" aria-label="Loading library" /> }
+      @if (snapshot.phase !== 'complete' && progress(); as counts) {
+        <p>{{ counts.discovered }} playlists found · {{ counts.complete }} completed · {{ counts.waiting }} remaining · {{ counts.failed }} incomplete or failed · {{ counts.occurrences }} occurrences retrieved</p>
+      }
+      @if (snapshot.error) { <p class="feedback error" role="alert">{{ snapshot.error }}</p> }
+      @if (snapshot.scan.failures.size) {
+        <details>
+          <summary>Playlist retrieval issues</summary>
+          <ul>
+            @for (playlist of snapshot.scan.playlists.items; track playlist.playlistId) {
+              @if (snapshot.scan.failures.get(playlist.playlistId); as error) {
+                <li>{{ playlist.title ?? 'Untitled playlist' }}. {{ error }}</li>
+              }
+            }
+          </ul>
+        </details>
+      }
+      @if (snapshot.scan !== snapshot.displayed) { <p class="feedback warning">Showing previous results while the refresh is incomplete.</p> }
+      @if (snapshot.completedAt) { <p>Last completed {{ snapshot.completedAt | date:'medium' }}. Refresh to see changes made in YouTube.</p> }
+    </div>
+    @if (index(); as data) {
+      <fieldset class="mode">
+        <legend>Result view</legend>
+        <label><input type="radio" name="library-mode" [checked]="unique()" (change)="switchMode(true)"> Unique Videos</label>
+        <label><input type="radio" name="library-mode" [checked]="!unique()" (change)="switchMode(false)"> All Occurrences</label>
+      </fieldset>
+      <app-video-toolbar [criteria]="criteria()" [items]="data.items" [complete]="snapshot.phase === 'complete'"
+        [library]="true" [uniqueLibrary]="unique()" (changed)="changeCriteria($event)" />
+      <div class="controls extra-filters">
+        <label>Parent playlist
+          <select class="ds-input" [ngModel]="parent()" (ngModelChange)="parent.set($event); rowsShown.set(100)">
+            <option value="">All playlists</option>
+            @for (playlist of data.parents.values(); track playlist.playlistId) {
+              <option [value]="playlist.playlistId">{{ playlist.title ?? 'Untitled playlist' }}</option>
+            }
+          </select>
+        </label>
+        @if (unique()) {
+          <label><input type="checkbox" [checked]="membershipSort()" (change)="membershipSort.set(!membershipSort())"> Sort by most playlists</label>
+        }
+        <button mat-button type="button" (click)="changeCriteria(defaultView); parent.set('')">Reset library view</button>
+      </div>
+      <p class="counts">{{ data.uniqueCount }} identified videos · {{ data.items.length }} playlist occurrences
+        @if (data.unknownCount) { · {{ data.unknownCount }} occurrences without a video ID }
+      </p>
+      @if (results(); as result) {
+        @if (result.items.length) {
+          <p class="counts">
+            @if (unique()) {
+              {{ result.identified }} unique {{ result.identified === 1 ? 'video' : 'videos' }} match
+              @if (result.unidentified) { · {{ result.unidentified }} unidentified {{ result.unidentified === 1 ? 'occurrence' : 'occurrences' }} }
+            } @else { {{ result.items.length }} {{ result.items.length === 1 ? 'occurrence' : 'occurrences' }} match }
+            @if (snapshot.phase !== 'complete') { in available data }
+          </p>
+          <app-playback-results [videos]="result.items" [partial]="snapshot.phase !== 'complete'" [exact]="!unique()" source="Personal library" />
+          <app-managed-video-list [items]="visible()" [library]="result.info" [unique]="unique()"
+            [complete]="snapshot.phase === 'complete'" (details)="details($event.item)" />
+          @if (result.items.length > rowsShown()) {
+            <button mat-button type="button" (click)="rowsShown.update(expandRows)">Show more results</button>
+          }
+        } @else {
+          <p role="status">{{ snapshot.phase === 'complete' ? 'No matching videos.' : 'No matches in the available results yet.' }}</p>
+        }
+      }
+    }
+  }
+} @else {
+  <p role="status">Checking YouTube connection…</p>
+}

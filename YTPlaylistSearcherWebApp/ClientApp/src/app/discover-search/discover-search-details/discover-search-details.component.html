@@ -7,13 +7,8 @@
 </header>
 
 <mat-dialog-content>
-  <div class="player">
-    <iframe [src]="embedUrl | safe"
-            title="YouTube video player"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowfullscreen>
-    </iframe>
-  </div>
+  <app-playback-actions [video]="playbackVideo(data, 'Video details')" (played)="closeForPlayback()" />
+  <app-inline-video-player [videoId]="data.videoID" />
   <a mat-stroked-button class="watch-link" [href]="watchUrl" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
 
   <details *ngIf="data.description" class="description">

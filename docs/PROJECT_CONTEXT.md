@@ -256,3 +256,37 @@ For managed list and item retrieval, `YouTubeService` uses the session-protected
 - Specify guest curation, member visibility and verification/moderation policy before choosing account and feed navigation. Preserve independent controls for app sign-in and YouTube permission.
 - Treat desktop/mobile layout and dark mode as design decisions backed by real device and keyboard verification. Existing tokens and Material components provide places to extend consistency. These findings inform planning without committing to a redesign sequence.
 
+
+## Managed video presentation (Milestone 3.3)
+
+The managed table consumes existing DTOs and uses stable occurrence IDs. The workspace owns paging and mutations. Dates retain separate meanings, duration is unavailable, and optional playback uses a fixed YouTube origin without accessing the public cache.
+
+The Release and production builds, 79 backend tests and 59 Angular specs passed. Mocked Chrome covered desktop and mobile layouts, private details, failed insertion, occurrence removal and paging. Live playback, clipboard permissions, physical hardware and production remain unverified.
+
+## Within-playlist search (Milestone 4.1)
+
+The managed video toolbar derives a view from the selected playlist’s in-memory occurrence collection. Each whitespace-delimited title/channel term must match. Sorts use title, owner channel, date added, publication date, or original provider position, with missing values last. Filters combine channel, supplied metadata status, and inclusive UTC date ranges. A bounded sequential traversal reuses loaded pages and follows existing server-validated continuation tokens. It stops on cancellation, errors, token cycles, or after 120 automatic continuation pages. Results remain provisional until the terminal page passes completeness checks. This traversal is not an atomic YouTube snapshot. Cancellation unsubscribes from the HTTP request and selection/account guards reject late data. Confirmed item writes refresh the first page and can rebuild an active view. Failed refreshes retain stale data with a warning. Criteria remain in memory across layout and dialog interactions and reset when selection or account changes.
+
+Both production builds, 79 backend tests and 65 Angular specs passed. Mocked Chrome exercised successful traversal, progressive counts, provider failure, retry, combined filters, empty matches, and desktop/mobile rendering. Live YouTube, production and physical hardware verification remain pending.
+
+## Personal library (Milestone 4.2)
+
+All Videos is a guarded static route at /my-playlists/all-videos, registered before the managed playlist ID matcher. The existing SPA fallback serves it. PersonalLibraryService retains at most one displayed scan and one refresh scan plus one complete selected-playlist seed in memory for the current browser session. A fresh load explicitly enumerates owned playlists, then reads each playlist sequentially with two concurrent workers. Existing ManagedCollection logic validates terminal completeness, merges overlapping item IDs, and detects token cycles. Each scan and all its continuations share a budget of 240 estimated YouTube units. Enumeration reserves one unit and item pages reserve three, including both ownership checks. The 4.1 cap is not reused because the aggregate library budget already bounds item pages to at most 79. A stopped scan preserves its pages. Global quota or rate errors halt the queue. Auth loss clears the snapshot. Explicit refresh stages a replacement and retains prior results labeled stale until a complete replacement is available. Confirmed or uncertain managed writes and explicit playlist refresh invalidate a previously loaded snapshot. This is a point-in-time traversal, and changes made in YouTube may need a refresh.
+
+The .NET Release and Angular production builds passed with 79 backend tests and 73 Angular specs. Headless Chrome reviewed explicit loading, provisional results, failed-page continuation, memberships, route reuse and responsive layout using mocks. A local Release smoke test served the direct All Videos route. Live YouTube and production remain unverified.
+
+## Persistent playback (Milestone 4.5.1)
+
+The authenticated shell owns the persistent single-video player and a server-side eligibility gate. Managed playback survives internal routes. The architecture describes visibility, session cleanup and privacy requirements. [Playback architecture](PLAYBACK_ARCHITECTURE.md)
+
+## Playlist playback queues (Milestone 4.5.2)
+
+My Playlists starts an occurrence-based queue in the existing persistent player. The queue owns an in-memory pagination snapshot, background continuation across app routes, and private session cleanup.
+
+## Application-wide playback (Milestone 4.5.3)
+
+Shared playback action and result components delegate to the existing persistent player and session-scoped queue. Managed playlists, All Videos, Search, Discover, Shared videos and video details can submit Play now, Play next and Add to queue. Result queues are local snapshots and label partial or cached data. Queue entries have occurrence identities. Reorders, removals and clearing preserve playback, and queue edits reconcile with progressive retrieval. Shared playlist recommendations use the existing Search route. See [Playback architecture](PLAYBACK_ARCHITECTURE.md) for behavior, privacy and verification.
+
+## Playback stability and queue export (Milestone 4.5.4)
+
+The playback host coalesces geometry checks and distinguishes desktop workspace overlays, mobile modal scrims, actual overlap and inline player suspension. Export uses the existing metadata dialog and keeps progress in the shell. The authenticated export routes reuse the authorized creation and item insertion paths with an explicit position, ownership checks, a 30-item cap and rate limits. Confirmed and uncertain writes invalidate account-local managed views. See [Playback architecture](PLAYBACK_ARCHITECTURE.md) for behavior and recovery.

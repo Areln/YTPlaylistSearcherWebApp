@@ -1,0 +1,69 @@
+<div class="video-grid">
+  <table [attr.aria-label]="library() ? 'Personal library videos' : 'Playlist videos'">
+    <colgroup>@if (!unique()) { <col class="number"> }<col>@if (!unique()) { <col class="date"> }<col class="date"><col class="actions"></colgroup>
+    <thead><tr>@if (!unique()) { <th scope="col" class="number">Position</th> }<th scope="col">Video</th>
+      @if (!unique()) { <th scope="col" class="date">Added to playlist</th> }<th scope="col" class="date">Published</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+      @for (item of items(); track library()?.get(item)?.key ?? item.playlistItemId) {
+        @let title = videoTitle(item);
+        @let url = watchUrl(item.videoId);
+        @let playbackItem = video(item);
+        <tr class="item">
+          @if (!unique()) { <td class="number">{{ item.position === null ? '—' : item.position + 1 }}</td> }
+          <td><div class="video">
+            <app-thumbnail-preview [urls]="[thumbnail(item)]" />
+            <div class="identity">
+              <button #titleButton class="video-title" type="button" [matTooltip]="title" [attr.aria-label]="'Video details for ' + title"
+                (click)="details.emit({item, trigger: titleButton})">{{ title }}</button>
+              @if (playback.playingLabel(playbackItem.id, playbackItem.occurrence); as state) { <small class="playing-indicator">{{ state }}</small> }
+              <small>{{ item.videoOwnerChannelTitle ?? '—' }}</small>
+              @if (item.availability === 'unavailable') { <small class="unavailable">Video metadata unavailable</small> }
+              @if (library()?.get(item); as row) {
+                @if (row.parent; as parent) {
+                  <a class="parent-playlist" [routerLink]="['/my-playlists', parent.playlistId]">{{ parent.title ?? 'Untitled playlist' }}</a>
+                } @else {
+                  <details class="memberships">
+                    <summary>{{ row.memberships.length }} {{ complete() ? '' : 'known ' }}{{ row.memberships.length === 1 ? 'playlist' : 'playlists' }}</summary>
+                    <ul>
+                      @for (membership of row.memberships; track membership.playlist.playlistId) {
+                        <li>
+                          <a [routerLink]="['/my-playlists', membership.playlist.playlistId]">{{ membership.playlist.title ?? 'Untitled playlist' }}</a>
+                          <small>{{ membership.playlist.visibility ?? 'Visibility unavailable' }} · {{ membership.occurrences.length }}
+                            {{ membership.occurrences.length === 1 ? 'occurrence' : 'occurrences' }}</small>
+                        </li>
+                      }
+                    </ul>
+                  </details>
+                }
+              }
+            </div>
+          </div></td>
+          @if (!unique()) { <td class="date">{{ (item.addedAt | date:'mediumDate':'UTC') ?? '—' }}</td> }
+          <td class="date">{{ (item.videoPublishedAt | date:'mediumDate':'UTC') ?? '—' }}</td>
+          <td>
+            <button #actions type="button" class="video-actions" [matMenuTriggerFor]="menu"
+              [attr.aria-label]="'Actions for ' + title + (item.position === null ? '' : ', position ' + (item.position + 1))">•••</button>
+            <mat-menu #menu="matMenu" xPosition="before">
+              <button mat-menu-item (click)="details.emit({item, trigger: actions})">Video details</button>
+              @if (url) {
+                <button mat-menu-item (click)="playback.action('now', playbackItem)">Play now</button>
+                <button mat-menu-item (click)="playback.action('next', playbackItem)">Play next</button>
+                <button mat-menu-item (click)="playback.action('append', playbackItem)">Add to queue</button>
+                @if (persistentPlayback()) {
+                  <button mat-menu-item [disabled]="locked()" (click)="playFrom.emit(item)">Play from here</button>
+                }
+                <a mat-menu-item [href]="url" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+                <button mat-menu-item (click)="copy(url)">Copy video URL</button>
+              }
+              @if (!library() && item.hasRemovalIdentity) {
+                <mat-divider />
+                <button mat-menu-item class="action-destructive" [disabled]="locked()" (click)="remove.emit({item, trigger: actions})">Remove from playlist</button>
+              }
+            </mat-menu>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+<p role="status" class="clipboard-feedback">{{ clipboardMessage() }}</p>

@@ -1,0 +1,139 @@
+<aside aria-labelledby="playback-heading">
+  <div class="resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize playback panel"
+       aria-valuemin="380" [attr.aria-valuemax]="maximum" [attr.aria-valuenow]="currentWidth"
+       (keydown)="resizeKey($event)" (pointerdown)="start($event)" (pointermove)="move($event)"
+       (pointerup)="stop($event)" (pointercancel)="stop($event)"></div>
+  <header>
+    <h2 id="playback-heading">Now playing</h2>
+    <button mat-button type="button" (click)="closed.emit()">Close player</button>
+  </header>
+  @if (playback.video(); as video) {
+    @for (request of playback.embed() ? [playback.embed()!] : []; track request.generation) {
+      <app-youtube-player-host [request]="request" />
+    }
+    <div class="information">
+      <strong>{{ video.title }}</strong>
+      @if (video.channel) { <span>{{ video.channel }}</span> }
+      @if (video.source) { <span>From {{ video.source }}</span> }
+      <p role="status">{{ playback.status() }}</p>
+      @if (playback.embed() && !playback.visible() && !playback.error()) {
+        <p>Playback is paused when the player is out of view or covered.</p>
+      }
+      @if (playback.error()) {
+        <p class="feedback error" role="alert">{{ playback.error() }}</p>
+        <button mat-button type="button" (click)="playback.request(video, true)">Retry player</button>
+      }
+    </div>
+    @if (playback.ready()) {
+      <div class="controls">
+        <button mat-flat-button type="button" [disabled]="!playback.visible()" (click)="playback.play()">Play</button>
+        <button mat-button type="button" (click)="playback.pause()">Pause</button>
+        @if (playback.metrics(); as audio) {
+          <button mat-button type="button" (click)="playback.toggleMute()">{{ audio.muted ? 'Unmute' : 'Mute' }}</button>
+          <label>Volume <input #volume type="range" min="0" max="100" [value]="audio.volume" (input)="playback.volume(volume.valueAsNumber)"></label>
+          @if (audio.duration > 0) {
+            <label class="seek">Position
+              <input #seek type="range" min="0" [max]="audio.duration" [value]="audio.position"
+                [attr.aria-valuetext]="time(audio.position) + ' of ' + time(audio.duration)" (change)="playback.seek(seek.valueAsNumber)">
+              <span>{{ time(audio.position) }} / {{ time(audio.duration) }}</span>
+            </label>
+          }
+        }
+      </div>
+    }
+    <a mat-button [href]="'https://www.youtube.com/watch?v=' + video.id" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+    <a class="privacy-link" href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>
+  }
+  @if (queue.order().length || queue.playlist()) {
+    <section class="queue" aria-labelledby="queue-title">
+      @if (queue.order().length) {
+        <button mat-stroked-button type="button" [disabled]="exports.busy() || exports.progress()?.creationUncertain"
+                (click)="saveQueue()">Save as playlist</button>
+      }
+      <h3 id="queue-title">Playback queue</h3>
+      @if (queue.partialResults()) { <p>Queue contains the selected loaded results.</p> }
+      @if (queue.playlist()?.title; as title) { <p>{{ title }}</p> }
+      <div class="controls">
+        <button mat-button type="button" [disabled]="!queue.candidate(-1) && (playback.metrics()?.position ?? 0) <= 3"
+                (click)="playback.previous()">Previous</button>
+        <button mat-button type="button" [disabled]="!queue.candidate(1, queue.repeat() === 'All') && queue.phase() !== 'loading'"
+                (click)="playback.next()">Next</button>
+        @if (queue.playlist() || queue.order().length > 1) {
+          @if (queue.phase() === 'complete' || queue.shuffled()) {
+            <button mat-button type="button" [attr.aria-pressed]="queue.shuffled()"
+                    (click)="queue.applyShuffle(!queue.shuffled())">Shuffle {{ queue.shuffled() ? 'on' : 'off' }}</button>
+          } @else if (queue.phase() !== 'loading' && queue.order().length > 0 && !queue.shuffled()) {
+            <button mat-button type="button" (click)="playback.shuffleLoaded()">Shuffle loaded entries</button>
+          }
+        }
+        <label>Repeat
+          <select #repeat aria-label="Repeat mode" [value]="queue.repeat()" (change)="queue.repeat.set($any(repeat.value))">
+            <option>Off</option><option>All</option><option>One</option>
+          </select>
+        </label>
+      </div>
+      <p role="status">
+        @switch (queue.phase()) {
+          @case ('loading') { {{ queue.shufflePending() ? 'Loading full playlist before shuffling' : 'Loading more queue entries' }} · }
+          @case ('incomplete') { Queue incomplete · }
+          @case ('cancelled') { Loading stopped · }
+          @case ('limited') { Queue page limit reached · }
+        }
+        @if (queue.currentPosition(); as position) { Entry {{ position }} of }
+        {{ queue.order().length }} {{ queue.phase() === 'complete' ? 'entries' : 'entries loaded' }}
+        @if (queue.shuffled() && queue.phase() !== 'complete') { · Shuffled loaded portion }
+      </p>
+      @if (queue.error()) { <p class="feedback warning" role="alert">{{ queue.error() }}</p> }
+      @if (queue.status()) { <p role="status">{{ queue.status() }}</p> }
+      <div class="controls">
+        @if (queue.phase() === 'loading') {
+          <button mat-button type="button" (click)="playback.stopQueueLoading()">Stop loading</button>
+        } @else if ((queue.phase() === 'incomplete' || queue.phase() === 'cancelled') && !queue.shuffled()) {
+          <button mat-button type="button" (click)="playback.retryQueue()">Continue loading</button>
+        }
+        @if (playback.waitingForVisibility()) {
+          <button mat-button type="button" [disabled]="!playback.visible()" (click)="playback.continueQueue()">Continue playback</button>
+        }
+      </div>
+      @if (queue.order().length > queue.currentPosition() || queue.phase() === 'loading') {
+        <button mat-button type="button" (click)="queue.clearUpcoming()">Clear upcoming queue</button>
+      } @else { <p>No upcoming entries.</p> }
+      @if (queue.order().length) {
+        <details open>
+          <summary>Queue entries</summary>
+          @if (queue.currentPosition()) {
+            <button mat-button type="button" (click)="showCurrent(queueList)">Show current entry</button>
+          }
+          <ol #queueList class="queue-list" cdkDropList (cdkDropListDropped)="drop($event)">
+            @for (entry of queue.order(); track entry.key; let index = $index) {
+              <li cdkDrag cdkDragBoundary=".queue-list" [cdkDragData]="entry.key" [cdkDragDisabled]="!queue.editable(entry.key)">
+                <button type="button" class="queue-entry" [disabled]="!entry.id || queue.shufflePending()"
+                        [attr.aria-current]="queue.current() === entry.key ? 'true' : null"
+                        (click)="playback.selectEntry(entry)">
+                  <span>{{ index + 1 }}</span>
+                  <app-thumbnail-preview [urls]="[entry.thumbnail ?? '']" />
+                  <span class="queue-label">
+                    <strong>{{ entry.title }}</strong>
+                    @if (entry.channel) { <small>{{ entry.channel }}</small> }
+                    @if (!entry.id || queue.skipped().has(entry.key)) { <small>Unavailable for playback</small> }
+                    @if (queue.current() === entry.key) { <small>Current entry</small> }
+                  </span>
+                </button>
+                @if (queue.editable(entry.key)) {
+                  <div class="queue-edit">
+                    <button mat-button type="button" cdkDragHandle aria-label="Drag to reorder">↕</button>
+                    <button mat-button type="button" [disabled]="index <= queue.currentPosition()"
+                            (click)="queue.move(entry.key, index - 1)">Move earlier</button>
+                    <button mat-button type="button" [disabled]="index + 1 === queue.order().length"
+                            (click)="queue.move(entry.key, index + 1)">Move later</button>
+                    <button mat-button type="button" (click)="queue.removeUpcoming(entry.key)">Remove</button>
+                  </div>
+                }
+              </li>
+            }
+          </ol>
+        </details>
+      }
+    </section>
+  }
+</aside>

@@ -1,3 +1,7 @@
+<nav class="playlist-views" aria-label="My Playlists views">
+  <a mat-button routerLink="/my-playlists" aria-current="page">Playlists</a>
+  <a mat-button routerLink="/my-playlists/all-videos">All Videos</a>
+</nav>
 
 <section class="manage">
   @let connection = connections.state();
@@ -84,6 +88,10 @@
         }
         @if (selected; as playlist) {
           <div class="controls playlist-actions">
+            <button mat-stroked-button type="button" [disabled]="busy || loadingItems || needsRefresh"
+                    (click)="startPlaylistPlayback(false)">Play playlist</button>
+            <button mat-button type="button" [disabled]="busy || loadingItems || needsRefresh"
+                    (click)="startPlaylistPlayback(true)">Shuffle play</button>
             <button mat-flat-button id="managed-add" type="button" [disabled]="busy || needsRefresh || loadingItems" (click)="startAdd()">Add video</button>
             <button mat-stroked-button id="managed-edit" type="button" [disabled]="busy || needsRefresh || loadingList" (click)="edit(playlist)">Edit details</button>
             <a mat-button [href]="youtubeLink(playlist.playlistId)" target="_blank" rel="noopener noreferrer"
@@ -120,50 +128,63 @@
         }
 
         @if (selected) {
-          <section class="videos" aria-labelledby="managed-videos" [attr.aria-busy]="loadingItems">
+          <section class="videos" aria-labelledby="managed-videos">
             <h2 id="managed-videos" class="video-toolbar">Videos</h2>
-            @if (addingVideo) {
-              <form class="panel add-form" (ngSubmit)="addVideo()">
-                <label>YouTube video URL or ID <input class="ds-input" id="managed-video-url" name="video" [(ngModel)]="videoInput" [readonly]="busy"></label>
-                <div class="controls">
-                  <button mat-flat-button type="submit" [disabled]="busy || loadingList || needsRefresh || !videoInput.trim()">Add video</button>
-                  <button mat-button type="button" [disabled]="busy" (click)="cancelEdit()">Cancel</button>
-                </div>
-              </form>
-            }
-
+            <div class="video-view-controls">
+              <app-video-toolbar [criteria]="criteria" [items]="items" [complete]="videoViewComplete"
+                (changed)="changeVideoCriteria($event)" />
+              <div class="view-counts">
+                <span>{{ videoCountLabel }}</span>
+                @if (activeVideoCriteria && validVideoCriteria) {
+                  <span>{{ visibleVideos.length }} {{ visibleVideos.length === 1 ? 'match' : 'matches' }}{{ videoViewComplete ? '' : ' so far' }}</span>
+                }
+              </div>
+            </div>
             @if (loadingItems && !items.length) { <p role="status">Loading videos…</p> }
+            @if (activeVideoCriteria && validVideoCriteria) {
+              @if (completion === 'loading') {
+                <div class="completion">
+                  <p role="status">Searching remaining pages… Results may change.</p>
+                  <button mat-button type="button" (click)="cancelVideoCompletion()">Stop loading</button>
+                </div>
+              } @else if (!videoViewComplete && !snapshotStale && !loadingItems) {
+                <div class="feedback warning completion" role="status">
+                  @switch (completion) {
+                    @case ('limited') { <p>Results incomplete. The page limit was reached.</p> }
+                    @case ('cancelled') { <p>Results incomplete. Loading was stopped.</p> }
+                    @case ('failed') { <p>Results incomplete. Some videos could not be retrieved.</p> }
+                    @default { <p>Results reflect loaded videos.</p> }
+                  }
+                  @if (completion !== 'limited') {
+                    <button mat-button type="button" [disabled]="busy || needsRefresh || queueReadingSelection" (click)="retryVideoCompletion()">
+                      {{ itemCollection.nextPageToken ? 'Continue loading' : 'Reload videos' }}
+                    </button>
+                  }
+                </div>
+              }
+            }
+            @if (snapshotStale) { <p class="feedback warning" role="status">Results may be stale. Refresh to verify the video list.</p> }
             @if (itemsError) {
               <p class="feedback error" role="alert">{{ itemsError }}</p>
-              @if (!itemCollection.nextPageToken) {
+              @if (!activeVideoCriteria && !itemCollection.nextPageToken) {
                 <button mat-button type="button" [disabled]="busy || needsRefresh" (click)="retryItems()">Reload videos</button>
               }
             }
-            @if (items.length) {
-              <ol class="video-list">
-                @for (item of items; track item.playlistItemId; let index = $index) {
-                  <li class="item">
-                    <span class="position" aria-hidden="true">{{ (item.position ?? index) + 1 }}</span>
-                    <app-thumbnail-preview aria-hidden="true" [urls]="[item.thumbnails.medium?.url ?? item.thumbnails.default?.url ?? '']"></app-thumbnail-preview>
-                    <span>
-                      {{ item.title ?? 'Video details unavailable' }}
-                      @if (item.availability === 'unavailable' && item.title) { <small>Unavailable</small> }
-                    </span>
-                    <button mat-button type="button" class="action-destructive" [disabled]="busy || needsRefresh || loadingItems || loadingList || !item.hasRemovalIdentity"
-                            [attr.aria-label]="'Remove ' + (item.title ?? 'playlist item')" (click)="remove(item)">Remove</button>
-                  </li>
-                }
-              </ol>
-            } @else if (!loadingItems && !itemsError && itemCollection.isComplete) {
-              <p>No videos in this playlist.</p>
+            @if (activeVideoCriteria && validVideoCriteria) {
+              <app-playback-results [videos]="visibleVideos" [partial]="!videoViewComplete" [source]="selected.title ?? 'My Playlists'" />
             }
-            @if (itemCollection.nextPageToken) {
-              <button mat-button type="button" [disabled]="busy || needsRefresh || loadingItems" (click)="moreItems()">
+            @if (validVideoCriteria && visibleVideos.length) {
+              <app-managed-video-list [items]="visibleVideos" [persistentPlayback]="true" [source]="selected.title ?? 'My Playlists'" (playFrom)="startPlaylistPlayback(false, $event.playlistItemId)" [locked]="busy || needsRefresh || loadingItems || loadingList"
+                (details)="videoDetails($event.item, $event.trigger)" (remove)="confirmRemove($event.item, $event.trigger)" />
+            } @else if (validVideoCriteria && videoViewComplete && !loadingItems) {
+              <p role="status">{{ activeVideoCriteria && items.length ? 'No matching videos.' : 'No videos in this playlist.' }}</p>
+            }
+            @if (!activeVideoCriteria && itemCollection.nextPageToken) {
+              <button mat-button type="button" [disabled]="busy || needsRefresh || loadingItems || queueReadingSelection" (click)="moreItems()">
                 {{ loadingItems ? 'Loading videos…' : itemsError ? 'Retry loading more' : 'Load more videos' }}
               </button>
-              <small>{{ items.length }} videos loaded</small>
             }
-            @if (itemCollection.paginationIssue) {
+            @if (!activeVideoCriteria && itemCollection.paginationIssue) {
               <p class="feedback warning">The video list is incomplete.
                 <button mat-button type="button" [disabled]="busy || needsRefresh" (click)="retryItems()">Reload videos</button>
               </p>

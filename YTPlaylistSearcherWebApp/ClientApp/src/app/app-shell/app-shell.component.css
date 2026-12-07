@@ -184,3 +184,20 @@
 .chevron { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.75; }
 .account-identity { padding: var(--space-2) var(--space-4); margin: 0; color: var(--ink); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
 .chosen-theme { margin-inline-start: var(--space-2); color: var(--accent); }
+app-playback-panel { grid-area: playback; min-width: 0; }
+@media (min-width: 1100px) {
+  .shell.authenticated.with-playback {
+    --active-sidebar: var(--sidebar-width);
+    grid-template-columns: var(--active-sidebar) minmax(0, 1fr)
+      clamp(380px, var(--playback-width, 512px), min(720px, calc(100vw - var(--active-sidebar) - 440px)));
+    grid-template-areas: "sidebar header header" "sidebar main playback";
+  }
+  .shell.authenticated.with-playback.collapsed { --active-sidebar: var(--sidebar-collapsed-width); }
+  app-playback-panel { position: sticky; top: calc(var(--header-height) + 6px); align-self: start; }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  .shell.authenticated.with-playback {
+    grid-template-areas: "sidebar header" "sidebar playback" "sidebar main";
+    grid-template-rows: auto auto 1fr;
+  }
+}

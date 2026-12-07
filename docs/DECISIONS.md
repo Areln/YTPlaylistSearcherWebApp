@@ -75,3 +75,31 @@
 - **Advanced tool semantics.** Decide how duplicate occurrences, unavailable items, ordering, and partially successful requests appear in tool previews and which export formats are supported.
 
 The [product specification](PRODUCT_SPEC.md) and [roadmap](ROADMAP.md) describe intended behavior. The [project context](PROJECT_CONTEXT.md) records the current implementation.
+
+## Managed video presentation (Milestone 3.3)
+
+Keep managed details independent of shared data and render provider order keyed by playlist item ID. Separate confirmed writes from follow-up refresh failures.
+
+## Within-playlist search (Milestone 4.1)
+
+Complete only the selected playlist using the existing authenticated item endpoint. Reuse continuation pages and keep sorting presentation-only. The defensive automatic traversal cap is 120 continuation pages per rebuilt snapshot. Per-page quota still includes two ownership reads and the item read. No new OAuth scope, provider metadata call, or private persistence.
+
+## Personal library (Milestone 4.2)
+
+Group valid IDs by video and group missing IDs by parent playlist and item identity. Choose the first qualifying occurrence by position and enumeration order, independent of worker response order. Apply parent, text, channel, metadata and date predicates to the same occurrence before grouping. Unique view shows all known memberships of a qualifying result and omits date added. Occurrence view retains date added and parent links. Render up to 100 matches initially and expand locally. A 240-unit scan budget includes each existing YouTube ownership check.
+
+## Persistent playback (Milestone 4.5.1)
+
+Use one shell-mounted player and official API loader. Gate each embed with explicit Made for Kids and embeddable status, and pause rather than auto-resume when visibility changes. [Playback architecture](PLAYBACK_ARCHITECTURE.md)
+
+## Playlist playback queues (Milestone 4.5.2)
+
+Reuse the authenticated managed page contract and one official player. Use occurrence IDs, explicit partial shuffle, and genuine provider ended events. Block hidden advancement and stop after bounded consecutive failures.
+
+## Application-wide playback (Milestone 4.5.3)
+
+Use one typed playback action surface and one session-local queue. Resolve result queues from available data to keep search and filtering independent of playback. Preserve manually edited upcoming order across late pages, using occurrence identities for moves and removals. Cancel outstanding retrieval on clear. Keep shared playlist playback behind the existing public Search flow and clear mixed queues on YouTube disconnect if they contain private entries. Reuse the existing CDK and player integration.
+
+## Playback stability and queue export (Milestone 4.5.4)
+
+Maintain the persistent iframe and use workspace-confined desktop modal visuals with actual geometric overlap and explicit inline-player suspension. Use a frozen queue snapshot and the existing metadata dialog. Use ordered, bounded, individually authorized writes so an account loss or stop prevents further unstarted requests. Report uncertain outcomes and provide destination inspection without automatic retry or rollback. Defer durable and duplicate-aware reconciliation to later bulk operation work.

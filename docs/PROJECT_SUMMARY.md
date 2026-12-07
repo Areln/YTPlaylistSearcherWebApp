@@ -1,6 +1,6 @@
 # YouTube Playlist Search — planning context
 
-YouTube Playlist Search loads a YouTube playlist by URL or ID and lets signed-in users search its videos by title or channel. It also supports app-local discovery, shares and comments and provides a separate connected YouTube playlist editor. This summary includes the Milestone 3.2 implementation.
+YouTube Playlist Search loads a YouTube playlist by URL or ID and lets signed-in users search its videos by title or channel. It also supports app-local discovery, shares and comments and provides a separate connected YouTube playlist editor. This summary includes the Milestone 4.5.3 implementation.
 
 ## Stack and architectural decisions
 
@@ -29,7 +29,7 @@ YouTube Playlist Search loads a YouTube playlist by URL or ID and lets signed-in
 
 Under `YTPlaylistSearcherWebApp/`, start with `Program.cs`, `Controllers/{Login,Google,Playlist,YouTube}Controller.cs`, `Services/{BrowserSession,GoogleOAuth,PlaylistService}.cs`, `Repositories/PublicPlaylistReader.cs`, `Repositories/PlaylistRepository.cs`, `Data/YTPSContext.cs`, `Data/add-google-connections.sql` and `Mappers/PlaylistMapper.cs`. Client routes are in `ClientApp/src/app/app.module.ts`. Managed DTOs, upstream models and mapper are in DTOs/ManagedPlaylistDTO.cs, Models/YouTubeManagementResponse.cs and Mappers/ManagedPlaylistMapper.cs. Page component folders match their feature names, with API clients under `src/app/services/` and global tokens in `src/design-tokens.css` and Material integration in `src/material-theme.scss`. Local setup and deployment notes are in `ClientApp/README.md`.
 
-Both local builds passed. Angular has a 1.04 MB initial bundle against a 500 kB warning threshold. All 79 backend tests passed with simulated HTTP and SQLite in memory, and all 56 Angular specs passed in ChromeHeadless. Live Google, YouTube, MySQL and deployment remain outside verification.
+Both local builds passed. Angular has a 1.20 MB initial bundle against a 500 kB warning threshold. All 85 backend tests passed with simulated HTTP and SQLite in memory, and all 87 Angular specs passed in ChromeHeadless. Live Google, YouTube, MySQL and deployment remain outside verification.
 
 See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full audit and [FEATURE_INVENTORY.md](FEATURE_INVENTORY.md) for implementation status and future feature feasibility.
 
@@ -40,3 +40,31 @@ My Playlists uses a dedicated navigation panel beside the app sidebar and select
 ## Playlist lifecycle dialogs
 
 My Playlists uses one creation/edit dialog, a separate playlist deletion confirmation and compact header actions. Owned deletion uses the existing YouTube grant and checks the owning channel before one upstream write. Ambiguous deletion outcomes require verification before retry. App-managed deletion and changes to Private evict the affected public snapshot and hide dependent playlist posts from the feed while retaining community records. The cache has no durable invalidation marker for simultaneous imports or changes made outside the app.
+
+## Managed video presentation (Milestone 3.3)
+
+Responsive managed video rows and private details are implemented, with per-video actions and focused add and remove dialogs.
+
+## Within-playlist search (Milestone 4.1)
+
+My Playlists supports title/channel search, local sorting, and combined filters on the selected playlist. On demand it reuses loaded pages and progressively retrieves remaining occurrences without using the shared cache.
+
+## Personal library (Milestone 4.2)
+
+All Videos supports explicit, bounded loading of owned playlists across pages. Unique Videos groups by valid video ID and exposes known memberships. All Occurrences preserves playlist item identities. Search and display use private in-memory data, and changing views makes no provider requests.
+
+## Persistent playback (Milestone 4.5.1)
+
+My Playlists starts a visible, persistent YouTube player across app navigation. Playback requires explicit provider status eligibility and a user Play action. [Playback architecture](PLAYBACK_ARCHITECTURE.md)
+
+## Playlist playback queues (Milestone 4.5.2)
+
+Owned playlists support sequential playback, Shuffle play, Play from here, Previous and Next, repeat and an inspectable queue. The queue is independent of saved playlist mutations.
+
+## Application-wide playback (Milestone 4.5.3)
+
+A single persistent session queue now serves managed playlists, All Videos, public playlist Search, Discover, Shared video recommendations and details dialogs. Users can play now, prioritize a video, append a video, play or shuffle loaded results, and edit upcoming occurrences while the current video continues. Search handles playback of shared public playlists. Real YouTube behavior and production remain pending verification.
+
+## Playback stability and queue export (Milestone 4.5.4)
+
+Desktop metadata dialogs leave the docked player visually unobstructed. Queues can be saved as private-by-default YouTube playlists using a captured effective order and explicit scope. Ordered inserts preserve duplicates and stop on failure, uncertainty, cancellation or account loss. Progress continues in the shell during internal navigation. Live playback and mutations remain pending verification.

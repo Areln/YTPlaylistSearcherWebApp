@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -190,6 +191,36 @@ public sealed class OperationIntegrityTests
 
         Assert.IsType<ForbidResult>(await controller.AddItem("PL-test", new("https://youtu.be/abcdefghijk"), default));
         Assert.Equal([HttpMethod.Get, HttpMethod.Get], upstream.Methods);
+    }
+
+    [Theory]
+    [InlineData(0, true, true, 204, 3)]
+    [InlineData(29, true, true, 204, 3)]
+    [InlineData(30, true, true, 400, 0)]
+    [InlineData(0, false, true, 409, 0)]
+    [InlineData(0, true, false, 403, 2)]
+    public async Task QueueExportValidatesPositionAndLiveOwnership(int position, bool connected, bool owned, int status, int calls)
+    {
+        await using var db = await PublicPlaylistTests.Database();
+        var upstream = new ScriptedHttp(request =>
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                using var body = System.Text.Json.JsonDocument.Parse(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+                var snippet = body.RootElement.GetProperty("snippet");
+                Assert.Equal(position, snippet.GetProperty("position").GetInt32());
+                Assert.Equal("abcdefghijk", snippet.GetProperty("resourceId").GetProperty("videoId").GetString());
+                return Json("{}");
+            }
+            return request.RequestUri!.AbsolutePath.EndsWith("/channels")
+                ? Json(owned ? """{"items":[{"id":"owner"}]}""" : """{"items":[{"id":"other"}]}""")
+                : Json("""{"items":[{"id":"PL-test","snippet":{"channelId":"owner"}}]}""");
+        });
+        var controller = await YouTube(db, upstream, connected);
+        var result = await controller.InsertQueueExportItem("PL-test", position, new("abcdefghijk"), default);
+        var actual = result is ForbidResult ? 403 : ((IStatusCodeActionResult)result).StatusCode;
+        Assert.Equal(status, actual);
+        Assert.Equal(calls, upstream.Methods.Count);
     }
 
     [Fact]

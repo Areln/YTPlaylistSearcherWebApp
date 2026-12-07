@@ -10,6 +10,7 @@ const PROXY_CONFIG = [
       "/login/**",
       "/google/**",
       "/youtube/**",
+      "/playback/**",
       "/debug/**"
    ],
     target: target,

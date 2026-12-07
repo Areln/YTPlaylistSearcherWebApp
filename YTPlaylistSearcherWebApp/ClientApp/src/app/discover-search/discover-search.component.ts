@@ -1,3 +1,4 @@
+import { playbackVideo } from '../playback/playback-actions.component';
 import { apiError } from '../services/api-error';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -15,6 +16,7 @@ import { DiscoverSearchDetailsComponent } from './discover-search-details/discov
   styleUrls: ['./discover-search.component.css']
 })
 export class DiscoverSearchComponent implements OnInit {
+  readonly playbackVideo = playbackVideo;
   private readonly destroyRef = inject(DestroyRef);
 
   searchForm = this.formBuilder.group({

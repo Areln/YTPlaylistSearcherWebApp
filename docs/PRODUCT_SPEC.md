@@ -36,3 +36,23 @@ Managed writes use YouTube as the authority. Identify each occurrence by playlis
 ## Current implementation baseline
 
 The implementation baseline is recorded in [Project context](PROJECT_CONTEXT.md), [Feature inventory](FEATURE_INVENTORY.md), and [Project summary](PROJECT_SUMMARY.md). The current app has authenticated Search, Discover, Shared, and My Playlists, an API-key-backed shared cache, and an OAuth-backed editor for listing owned playlists, creating and editing metadata and visibility, and adding or removing individual items. Anonymous curation, approval-based audience rules, admin moderation, personal history, cross-playlist owned search, and most advanced tools are future work. Current authorization stays in effect until an implementation milestone explicitly changes it.
+
+## Managed video presentation (Milestone 3.3)
+
+Approved deferred enhancements are recorded in the [product backlog](BACKLOG.md).
+
+## Persistent playback (Milestone 4.5.1)
+
+Phase 4.5 establishes visible single-video playback before playlist playback, queue management and broader integration. [Playback architecture](PLAYBACK_ARCHITECTURE.md)
+
+## Playlist playback queues (Milestone 4.5.2)
+
+Playback queues are session-local snapshots. Playback navigation and ordering leave saved playlists unchanged.
+
+## Application-wide playback (Milestone 4.5.3)
+
+Signed-in users can replace the queue with Play now, prioritize an occurrence with Play next, or append an occurrence with Add to queue. An idle queue cues its first video. Loaded and filtered result queues are snapshots, with partial results identified. Users can reorder, remove and clear upcoming occurrences independently while current playback continues. Queue edits are session-local and separate from saved playlist writes. Managed playback uses the existing account, connection and eligibility checks.
+
+## Playback stability and queue export (Milestone 4.5.4)
+
+An authenticated user with a connected YouTube account can confirm creation of a new playlist from up to 30 valid occurrences captured from the playback queue. The queue remains in memory and separate from saved playlists. The export uses effective order, defaults to Private, preserves duplicates by default and reports partial scope and mutation outcomes. Destination recovery requires a fresh provider read before further edits where outcomes are uncertain.

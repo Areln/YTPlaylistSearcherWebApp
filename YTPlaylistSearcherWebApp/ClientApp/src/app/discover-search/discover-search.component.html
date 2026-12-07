@@ -29,6 +29,7 @@
       @if (!videos.length) {
         <p class="notice empty-state">No videos found. Try another title or channel.</p>
       }
+      <app-playback-results [videos]="videos" source="Discover" [partial]="true" />
       <ul class="videos">
         @for (video of videos; track video.id) {
           <li>
@@ -39,6 +40,7 @@
                 <small>{{ video.channelTitle }}</small>
               </span>
             </button>
+            <app-playback-actions [video]="playbackVideo(video, 'Discover')" />
           </li>
         }
       </ul>

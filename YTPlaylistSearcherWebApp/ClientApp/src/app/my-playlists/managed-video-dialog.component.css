@@ -1,0 +1,7 @@
+.video-target { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: var(--space-3); }
+app-thumbnail-preview { border-radius: var(--radius-small); }
+iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-4); }
+dt { font-weight: var(--weight-semibold); }
+dd { margin: 0; }
+.description { white-space: pre-wrap; }

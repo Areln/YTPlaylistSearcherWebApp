@@ -1,9 +1,10 @@
 
-<h2 mat-dialog-title>{{ playlist ? 'Edit playlist' : 'Create playlist' }}</h2>
+<h2 mat-dialog-title>{{ queueExport ? 'Save queue as playlist' : playlist ? 'Edit playlist' : 'Create playlist' }}</h2>
 <form (ngSubmit)="submit()" novalidate>
   <mat-dialog-content>
     <p id="playlist-dialog-description">
-      @if (playlist) { Update the details for {{ playlist.title ?? 'Untitled playlist' }}. }
+      @if (queueExport) { Create a new YouTube playlist in the captured queue order. Your playback queue stays as it is. }
+      @else if (playlist) { Update the details for {{ playlist.title ?? 'Untitled playlist' }}. }
       @else { Choose a name and who can view your new YouTube playlist. }
     </p>
     <label for="managed-edit-title">Playlist title</label>
@@ -25,17 +26,49 @@
         </label>
       }
     </fieldset>
+    @if (queueExport && preview; as selection) {
+      <fieldset [disabled]="operation.busy">
+        <legend>Videos to save</legend>
+        <label for="queue-export-scope">Export scope</label>
+        <select class="ds-input" id="queue-export-scope" name="scope" [(ngModel)]="scope">
+          <option value="current">Current and upcoming</option>
+          <option value="entire">Entire queue</option>
+          <option value="upcoming">Upcoming only</option>
+        </select>
+        <label class="option"><input type="checkbox" name="duplicates" [(ngModel)]="duplicates"> Preserve duplicate occurrences</label>
+      </fieldset>
+      <p aria-live="polite">{{ selection.ids.length }} videos selected.
+        @if (selection.excluded) { {{ selection.excluded }} entries excluded because they have missing or invalid video IDs. }
+        @if (selection.duplicatesOmitted) { {{ selection.duplicatesOmitted }} duplicate occurrences omitted. }
+      </p>
+      @if (queueExport.snapshot.partial) {
+        <p class="feedback warning">Partial queue with {{ queueExport.snapshot.entries.length }} captured entries. To include later results, wait for loading and reopen this dialog.</p>
+      }
+      @if (selection.ids.length > exportLimit) {
+        <p class="feedback warning">Select at most {{ exportLimit }} videos. Choose a smaller scope or edit your queue before reopening.</p>
+      } @else if (selection.ids.length >= 10) {
+        <p class="feedback warning">This export uses up to {{ 50 + 52 * selection.ids.length }} YouTube API units.</p>
+      }
+      @if (!queueExport.connected()) {
+        <p>Connect YouTube to create a playlist. Google authorization reloads the app and clears the temporary queue.</p>
+        <button mat-stroked-button type="button" [disabled]="queueExport.connecting() || operation.busy" (click)="queueExport.connect()">Connect YouTube</button>
+      }
+    }
     @if (attempted && !visibility) { <p class="validation">Choose a visibility option.</p> }
     @if (data.error()) { <p class="feedback error" role="alert">{{ data.error() }}</p> }
     @if (operation.busy) { <mat-progress-bar mode="indeterminate" aria-label="Working on playlist"></mat-progress-bar> }
   </mat-dialog-content>
   <mat-dialog-actions align="end">
+    @if (queueExport && operation.busy) {
+      <button mat-button type="button" (click)="queueExport.cancel()">Stop after the current request</button>
+    }
     <button mat-button type="button" [disabled]="operation.busy" (click)="operation.cancel()">Cancel</button>
     @if (data.needsRefresh()) {
       <button mat-flat-button type="button" [disabled]="operation.busy"
               (click)="operation.submit(data.verify)">Refresh before retrying</button>
     } @else {
-      <button mat-flat-button type="submit" [disabled]="operation.busy || (!!playlist && !changed)">
+      <button mat-flat-button type="submit" [disabled]="operation.busy || (!!playlist && !changed) ||
+        (!!queueExport && (!queueExport.connected() || !preview?.ids?.length || (preview?.ids?.length ?? 0) > exportLimit))">
         {{ playlist ? 'Save changes' : 'Create playlist' }}
       </button>
     }

@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using YTPlaylistSearcherWebApp.Data;
@@ -67,6 +68,10 @@ public sealed class YouTubeController(GoogleOAuth google, IHttpClientFactory cli
         WithAccess(async token => Ok(await WritePlaylist(token, HttpMethod.Post, null,
             new { snippet = new { title = input.Title.Trim(), description = input.Description ?? "" },
                 status = new { privacyStatus = input.PrivacyStatus } }, ct)), ct);
+
+    [HttpPost("queue-exports")]
+    [EnableRateLimiting("queue-export-create")]
+    public Task<IActionResult> CreateQueueExport(PlaylistEdit input, CancellationToken ct) => Create(input, ct);
 
     [HttpPut("playlists/{id}")]
     public Task<IActionResult> Update(string id, PlaylistEdit input, CancellationToken ct) =>
@@ -128,10 +133,38 @@ public sealed class YouTubeController(GoogleOAuth google, IHttpClientFactory cli
         return WithAccess(async token =>
         {
             if (await OwnedPlaylist(token, id, ct) is null) return Forbid();
-            await Send<object>(token, HttpMethod.Post, "playlistItems", new() { ["part"] = "snippet" },
-                new { snippet = new { playlistId = id, resourceId = new { kind = "youtube#video", videoId } } }, null, ct);
+            await InsertVideo(token, id, videoId, null, ct);
             return NoContent();
         }, ct);
+    }
+
+    public const int QueueExportLimit = 30;
+
+    [HttpPost("queue-exports/{id}/items/{position:int}")]
+    [EnableRateLimiting("queue-export-insert")]
+    public Task<IActionResult> InsertQueueExportItem(string id, int position, VideoInput input, CancellationToken ct)
+    {
+        var videoId = ParseVideoId(input.VideoId);
+        if (!PublicPlaylistReader.ValidIdentifier(id) || videoId is null || videoId != input.VideoId ||
+            position < 0 || position >= QueueExportLimit)
+            return Invalid("Use a valid playlist, video ID, and queue position within the 30-video limit.");
+        return WithAccess(async token =>
+        {
+            if (await OwnedPlaylist(token, id, ct) is null) return Forbid();
+            await InsertVideo(token, id, videoId, position, ct);
+            return NoContent();
+        }, ct);
+    }
+
+    private Task<object> InsertVideo(string token, string id, string videoId, int? position, CancellationToken ct)
+    {
+        var snippet = new Dictionary<string, object>
+        {
+            ["playlistId"] = id,
+            ["resourceId"] = new { kind = "youtube#video", videoId }
+        };
+        if (position.HasValue) snippet["position"] = position.Value;
+        return Send<object>(token, HttpMethod.Post, "playlistItems", new() { ["part"] = "snippet" }, new { snippet }, null, ct);
     }
 
     [HttpDelete("playlists/{id}/items/{itemId}")]

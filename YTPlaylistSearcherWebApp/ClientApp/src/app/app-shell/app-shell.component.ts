@@ -1,8 +1,10 @@
+import { PlaybackService } from '../playback/playback.service';
+import { savedPlaybackWidth } from '../playback/playback-panel-width';
 import { DOCUMENT } from '@angular/common';
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Overlay } from '@angular/cdk/overlay';
-import { Component, DestroyRef, TemplateRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, TemplateRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, PRIMARY_OUTLET, Router } from '@angular/router';
 import { AuthGuard } from '../AuthGuard';
@@ -49,10 +51,39 @@ export class AppShellComponent {
     this.destinations.find(item => item.path === this.activePath())?.label ??
     (this.routeSegment() === 'settings' ? 'Account settings' : this.routeSegment() === 'profile' ? 'Profile' : 'Playlist Search'));
 
+  readonly playback = inject(PlaybackService);
+  readonly playbackPanelWidth = signal(this.initialPlaybackWidth());
+
+  private initialPlaybackWidth() {
+    try { return savedPlaybackWidth(this.document.defaultView?.localStorage.getItem('ytps.playback-width') ?? null); }
+    catch { return 512; }
+  }
+
+  resizePlayback(event: {width: number; save: boolean}) {
+    this.playbackPanelWidth.set(event.width);
+    if (event.save) {
+      try { this.document.defaultView?.localStorage.setItem('ytps.playback-width', String(event.width)); }
+      catch { /* The panel retains its in-memory width. */ }
+    }
+  }
+
+  closePlayback() {
+    this.playback.close();
+    this.document.getElementById('main-content')?.focus({preventScroll: true});
+  }
+
   readonly signingOut = signal(false);
   readonly logoutError = signal('');
 
   constructor() {
+    effect(() => {
+      const sidebar = this.collapsed() ? 64 : 240;
+      this.document.documentElement.style.setProperty('--dialog-player-reserve',
+        `clamp(380px, ${this.playbackPanelWidth()}px, min(720px, calc(100vw - ${sidebar}px - 440px)))`);
+    });
+    effect(() => {
+      if (!this.authenticated() && (this.playback.video() || this.playback.queue.playlist())) this.playback.close();
+    });
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
       if (event instanceof NavigationEnd) {
         this.currentUrl.set(event.urlAfterRedirects);
